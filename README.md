@@ -71,4 +71,4 @@ npm.cmd run dev:web
 
 ## 开发流程参考
 
-[独立客户端开发流程](docs/01-desktop-workflow.md)和[网页端开发流程](docs/02-web-workflow.md)保留了后续规划。V1 的数据库实现范围见[数据库维护说明](database/README.md)，V1 的功能清单、与需求文档的偏差及已知不足见[版本评审](docs/v1.0-review.md)。
+[独立客户端开发流程](docs/01-desktop-workflow.md)和[网页端开发流程](docs/02-web-workflow.md)保留了后续规划。V1 的数据库实现范围见[数据库维护说明](database/README.md)，V1 的功能清单、与需求文档的偏差及已知不足见[版本评审](docs/v1.0-review.md)，待修的缺陷与未实现项按严重度记录在[已知问题清单](docs/known-issues.md)。
