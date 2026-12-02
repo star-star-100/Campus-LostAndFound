@@ -1,3 +1,3 @@
 fastapi>=0.115,<1
 uvicorn>=0.30,<1
-# SQLAlchemy, PyMySQL and Alembic will be added when database schema is confirmed.
+PyMySQL[rsa]>=1.1,<2
