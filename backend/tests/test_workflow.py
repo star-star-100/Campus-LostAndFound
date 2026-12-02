@@ -237,7 +237,7 @@ class CampusWorkflow(unittest.TestCase):
         username = account["username"]
         admin = self.login("admin")
         login = "/api/auth/login"
-        start = now()
+        start = now().replace(microsecond=0)
         client = TestClient(self.app)
         self.addCleanup(client.close)
         with self.subTest("throttle expires and active session renews"):
