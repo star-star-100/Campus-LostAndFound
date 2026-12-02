@@ -32,6 +32,7 @@ Campus-LostAndFound/
 ├── database/          # SQL 参考、开发库初始化、演示数据、备份目录
 ├── storage/           # 本地文件存储（真实上传文件不得提交）
 ├── deploy/            # 部署方案
+├── prototype/         # 并行演示线：独立可跑的交互原型（SQLite + 单页 Vue，端口 8001/5174）
 └── docs/              # 架构与开发流程
 ```
 
@@ -106,6 +107,7 @@ npm run build:desktop  # 先构建 Web，再用 electron-builder 打 Windows 安
 - [独立客户端开发流程](docs/01-desktop-workflow.md)
 - [网页端开发流程](docs/02-web-workflow.md)
 - [数据库规划](database/README.md)
+- [交互原型（并行演示线）](prototype/README.md)
 
 技术参考：[RookieDevp24/Campus-Lost-and-Found-Management-System](https://github.com/RookieDevp24/Campus-Lost-and-Found-Management-System)。只借鉴设计思路；未复制第三方源代码，复用前需核验许可证。
 
