@@ -2,13 +2,14 @@
   "name": "@campus/desktop",
   "version": "0.1.0",
   "private": true,
-  "main": "main.cjs",
+  "main": "main/index.js",
   "scripts": {
     "dev": "electron . --dev",
-    "build": "electron-builder --win nsis --config electron-builder.yml"
+    "build": "electron-builder --win nsis --config electron-builder.yml",
+    "build:dir": "electron-builder --win dir --config electron-builder.yml"
   },
   "devDependencies": {
-    "electron": "^39.0.0",
-    "electron-builder": "^26.0.0"
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
   }
 }

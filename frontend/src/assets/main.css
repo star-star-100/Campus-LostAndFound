@@ -1,0 +1,34 @@
+:root {
+  --brand: #409eff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei',
+    'PingFang SC', sans-serif;
+  background: #f5f7fa;
+  color: #1f2d3d;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 桌面端禁用整页选中，更像原生应用；输入框仍可选 */
+body {
+  user-select: none;
+}
+
+input,
+textarea,
+.selectable {
+  user-select: text;
+}

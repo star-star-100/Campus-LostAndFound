@@ -1,16 +1,42 @@
-appId: com.campus.lostandfound
-productName: Campus Lost And Found
-asar: true
+appId: com.campus.lostfound
+productName: CampusLostAndFound
+copyright: Copyright © 2026
+
 directories:
   output: release
-files:
-  - main.cjs
-  - package.json
+  buildResources: resources
+
+# frontend/dist 由 `npm run build:web` 生成，作为外部资源打进安装包，
+# 主进程从 process.resourcesPath/frontend/index.html 加载。
 extraResources:
   - from: ../frontend/dist
     to: frontend
+
+files:
+  - main/**/*
+  - preload/**/*
+  - resources/**/*
+  - package.json
+
+asar: true
+compression: normal
+
 win:
-  target: nsis
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: resources/icon.ico
+  requestedExecutionLevel: asInvoker
+  artifactName: LostAndFound-Setup-${version}.${ext}
+
 nsis:
   oneClick: false
+  perMachine: false
+  allowElevation: true
   allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 校园失物招领
+  uninstallDisplayName: 校园失物招领 ${version}
+  deleteAppDataOnUninstall: false

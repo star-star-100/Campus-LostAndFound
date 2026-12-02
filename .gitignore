@@ -182,3 +182,7 @@ release/
 .DS_Store
 Thumbs.db
 .idea/
+
+# Local temp dirs
+.tmp/
+tmpwork/

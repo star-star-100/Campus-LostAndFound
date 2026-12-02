@@ -1,3 +1,12 @@
-fastapi>=0.115,<1
-uvicorn>=0.30,<1
-# SQLAlchemy, PyMySQL and Alembic will be added when database schema is confirmed.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0.30
+pymysql>=1.1
+alembic>=1.13
+pydantic>=2.7
+pydantic-settings>=2.3
+python-multipart>=0.0.9
+PyJWT>=2.8
+bcrypt>=4.1
+email-validator>=2.1
+APScheduler>=3.10
