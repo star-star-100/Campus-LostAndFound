@@ -1,17 +1,26 @@
-# MySQL 数据库规划
+# V1 数据库维护
 
-数据库尚未建表，待确认实际需求后设计 ER 图及字段。推荐 MySQL 8.x / InnoDB、utf8mb4、主外键约束及事务。
+版本化建表脚本在 [backend/migrations](../backend/migrations)。V1 使用统一的 `items` 表，`kind` 区分寻物和招领。初始迁移创建 10 张业务及会话表，Alembic 另外维护版本表。
 
-候选实体：users、roles、departments、locations、categories、lost_items、found_items、claims、notifications、item_images、claim_records、claim_evidence、matches、operation_logs、favorites 等。若采用失物/招领分表，图片关联必须采用可被数据库约束的设计（独立关联表或统一父实体），避免无外键的多态关联。
+| 表 | 用途与关联 |
+| --- | --- |
+| `users`、`login_sessions` | 用户、角色和登录会话。停用用户时撤销会话并保留业务历史 |
+| `categories`、`locations` | 分类与地点词表，一条词表记录可用于多个物品 |
+| `items` | 物品、状态和时间，关联发布者、分类和地点 |
+| `claims`、`claim_events` | 一件招领物品对应多次申请，每个申请拥有处理历史 |
+| `media` | 关联物品或认领申请，保存重新编码的照片。每条业务记录最多一张 |
+| `matches` | 成对保存寻物与招领线索并记录分数 |
+| `notifications` | 保存用户消息和已读状态，相同业务事件按用户去重 |
 
-- [ ] 确认用户角色、审核与物品状态规则。
-- [ ] 绘制 ER 图、3NF 分析、字段与约束设计。
-- [ ] 创建 schema、索引和测试数据，使用 Alembic 作为结构迁移权威来源。
-- [ ] 设计触发器：匹配、通知及状态审计；避免同一通知重复生成。
-- [ ] 设计存储过程：认领审核、确认交接、匹配、归档与统计。
-- [ ] 设计函数：存放天数、发布次数、认领通过率。
-- [ ] 实现视图、JOIN、子查询、聚合及 EXPLAIN。
-- [ ] 通过事务和行锁保证每件物品至多一个有效批准申请。
-- [ ] 配置最小权限服务账号，验证备份与恢复。
+在非空库升级前备份。SQLite 建议关闭应用后用 SQLite 备份工具创建一致性快照。MySQL 可使用现有运维备份工具，资料照片包含在数据库备份内。
 
-计划脚本：schema.sql、indexes.sql、triggers.sql、procedures.sql、functions.sql、views.sql、privileges.sql、queries.sql、sample_data.sql。此阶段不创建空 SQL 文件冒充实现。生产环境不开放任意 SQL 执行；超期归档使用定时任务而非仅依赖 UPDATE 触发器。
+后端从配置读取连接。连接到用于开发的数据库后，在 `backend` 目录运行以下命令。
+
+```powershell
+.venv/Scripts/python.exe manage.py
+.venv/Scripts/python.exe manage.py --revision add_example_column
+```
+
+第一条升级到当前版本并初始化必要数据。第二条根据修改后的模型生成待审迁移，请核对结构、约束及已有记录的转换方式后再执行升级。修改结构后，分别用空库和已有数据回归。
+
+V1 通过服务层实现匹配、通知和认领事务。流程文档中的 MySQL 触发器、存储过程、函数和数据库实验中心留在后续版本规划。

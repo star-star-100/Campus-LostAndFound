@@ -1,61 +1,74 @@
-# Campus-LostAndFound
+# 拾回 · 校园失物招领
 
-Campus Lost and Found Management System based on Electron, Vue 3, FastAPI and MySQL.
+这是面向 Windows 的 V1 演示版。客户端自带 FastAPI 服务和一套 SQLite 演示库，首次启动会创建 12 条物品记录和三类演示账号，可在离线环境运行。Vue 界面也可以通过浏览器访问独立启动的 FastAPI 服务。
 
-校园失物招领管理系统：独立桌面客户端与网页端共用 Vue 业务界面、FastAPI 后端和 MySQL 数据库。
+## 安装与试用
 
-## 当前状态
+运行 `desktop/release/LostAndFound-Setup-1.0.0.exe`，按提示安装。安装后从开始菜单或桌面快捷方式打开「拾回校园失物招领」。安装包自带运行时，已在 Windows 11 x64 验证。
 
-项目初始化（V0.1）。已建立目录、最小前后端启动骨架及开发任务文档；尚未实现正式业务、数据库表、认证或部署。依赖尚未在实际环境安装验证。
+本版以未签名的安装包交付。免安装试用可直接双击 `desktop/release/win-unpacked/CampusLostAndFound.exe`，运行时保留同目录的文件。
 
-## 项目结构
+首次打开可以直接浏览公告。在右上角打开「登录」，选择任一快捷演示账号。三个账号的密码均为 `Campus123!`。
 
-- `frontend/`：Vue 3 + Vite 共用界面（Web/桌面）。
-- `desktop/`：Electron 主进程与打包配置。
-- `backend/`：FastAPI 后端。
-- `database/`：MySQL 设计、迁移与高级 SQL 规划。
-- `storage/`：本地文件存储（真实上传文件不得提交）。
-- `deploy/`：部署方案。
-- `docs/`：架构及开发流程。
+| 账号 | 界面权限 |
+| --- | --- |
+| `student` | 发布、编辑和撤回本人信息，提交或取消认领，查看匹配线索和通知 |
+| `staff` | 工作台统计、审核认领、查看私有证明并确认实际交接 |
+| `admin` | 工作人员权限，以及普通用户和工作人员的停用与启用 |
 
-## 本地启动（初始化阶段）
+**快速体验归还流程**
 
-安装 Git、受支持的 Node.js LTS、Python 3.11+；正式数据库阶段另需 MySQL 8.x。
+1. 用普通用户登录，打开「我的认领」，可查看待审核的「校园卡及挂绳」。也可以在大厅打开「白色无线耳机」，提交一条新申请。
+2. 从右上角个人资料退出后，用工作人员登录。在「工作人员工作台 → 认领审核」打开申请并通过审核。
+3. 把状态筛选切换到「待交接」，打开同一条申请，选择「确认交接」。物品更新为「已归还」。
+4. 切回普通用户查看「我的认领」和「消息通知」。匹配线索页还预置了一组白色无线耳机的寻物与招领记录。
 
-在仓库根目录执行：
+## 数据位置与换库
 
-```bash
-git clone https://github.com/star-star-100/Campus-LostAndFound.git
-cd Campus-LostAndFound
-npm install
-npm run dev:web
+桌面端默认保存到 `%APPDATA%\CampusLostAndFound`。数据库是同目录的 `campus.sqlite3`，服务日志是 `service.log`。
+
+换接 MySQL 8 时，先创建一个使用 `utf8mb4` 的空数据库，并让服务账号能执行该库的建表、变更和业务 SQL。退出桌面应用，将 `backend/.env.example` 复制为数据目录内的 `.env`，填写连接配置后重新启动。Alembic 会升级该库到当前表结构。
+
+```dotenv
+CAMPUS_DATABASE_URL=mysql+pymysql://campus_app:URL_ENCODED_PASSWORD@127.0.0.1:3306/campus_lost_found?charset=utf8mb4
+CAMPUS_DEMO=0
+CAMPUS_ADMIN_USERNAME=campusadmin
+CAMPUS_ADMIN_PASSWORD=REPLACE_WITH_A_LONG_PASSWORD
 ```
 
-另开终端，在根目录执行 `npm run dev:desktop`（先启动 Web 开发服务）。
+连接字符串中的密码使用 URL 百分号编码。空库首次启动时可按上述配置创建管理员和基础分类地点。只有在独立测试库中设置 `CAMPUS_DEMO=1`，才会在首次初始化时填入演示账号和记录。换库后从目标库读取数据。原 SQLite 数据及照片仍在本机，跨库导入需单独进行。
 
-后端另开终端：
+## 开发与重新打包
 
-```bash
-cd backend
-python -m venv .venv
-# Windows PowerShell: .venv\Scripts\Activate.ps1
-# macOS/Linux: source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+准备 Node.js 24 x64 和 Python 3.14 x64。以下命令从仓库根目录执行。
+
+```powershell
+npm.cmd ci
+python -m venv backend/.venv
+backend/.venv/Scripts/python.exe -m pip install -r backend/requirements-dev.txt -c backend/requirements-lock.txt
+npm.cmd run build:desktop
 ```
 
-浏览器访问 http://localhost:5173；后端健康检查 http://127.0.0.1:8000/api/health；Swagger 文档 http://127.0.0.1:8000/docs。当前健康检查仅证明后端运行，不代表数据库连接成功。
+FastAPI 独立启动时读取 `backend/.env`，SQLite 默认文件在 `storage/runtime/`。开发时分别启动后端与 Vite。
 
-`npm run build:web` 构建网页；Windows 环境下可尝试 `npm run build:desktop` 生成测试安装包（尚未实际验证）。
+```powershell
+backend/.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --reload --reload-dir backend --host 127.0.0.1 --port 8000
+npm.cmd run dev:web
+```
 
-## 开发文档
+网页开发入口为 [127.0.0.1:5173](http://127.0.0.1:5173)，API 契约在 [Swagger](http://127.0.0.1:8000/docs)。运行 `npm.cmd run dev:desktop` 可用桌面窗口加载同一个 Vite 开发服务。`npm.cmd run build:web` 生成静态资源，重新启动 FastAPI 后可从同一端口访问 Vue 应用。
 
-- [总体架构](docs/architecture.md)
-- [独立客户端开发流程](docs/01-desktop-workflow.md)
-- [网页端开发流程](docs/02-web-workflow.md)
-- [待确认需求](docs/requirements.md)
-- [数据库规划](database/README.md)
+| 修改范围 | 入口 |
+| --- | --- |
+| 大厅、工作台、表单与主题 | [frontend/src](frontend/src) |
+| 账号、物品、认领接口 | [accounts.py](backend/app/accounts.py)、[board.py](backend/app/board.py)、[claims.py](backend/app/claims.py) |
+| 匹配、通知和认领事务 | [services.py](backend/app/services.py) |
+| 数据模型与演示数据 | [models.py](backend/app/models.py)、[seed.py](backend/app/seed.py) |
+| 数据库迁移 | [backend/migrations](backend/migrations)、[数据库维护说明](database/README.md) |
+| Windows 打包和服务启动 | [desktop](desktop)、[总体架构](docs/architecture.md) |
 
-技术参考：[RookieDevp24/Campus-Lost-and-Found-Management-System](https://github.com/RookieDevp24/Campus-Lost-and-Found-Management-System)。只借鉴设计思路；未复制第三方源代码，复用前需核验许可证。
+回归测试在 `backend` 目录执行 `.venv/Scripts/python.exe -m unittest discover -s tests -v`。默认使用临时 SQLite，设置 `CAMPUS_TEST_MYSQL_URL` 可在 **独立测试库** 上运行同一套测试。
 
-请勿提交真实密码、密钥、数据库备份、用户照片或认领证明。正式上线前必须完成权限、安全和并发测试。
+## 开发流程参考
+
+[独立客户端开发流程](docs/01-desktop-workflow.md)和[网页端开发流程](docs/02-web-workflow.md)保留了后续规划。V1 的数据库实现范围见[数据库维护说明](database/README.md)。
