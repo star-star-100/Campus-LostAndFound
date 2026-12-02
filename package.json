@@ -1,6 +1,6 @@
 {
   "name": "campus-lost-and-found",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "workspaces": [
     "frontend",
@@ -10,6 +10,6 @@
     "dev:web": "npm run dev --workspace frontend",
     "dev:desktop": "npm run dev --workspace desktop",
     "build:web": "npm run build --workspace frontend",
-    "build:desktop": "npm run build:web && npm run build --workspace desktop"
+    "build:desktop": "npm run build:web && npm run build:service --workspace desktop && npm run build --workspace desktop"
   }
 }

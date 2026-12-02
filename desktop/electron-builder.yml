@@ -1,16 +1,30 @@
 appId: com.campus.lostandfound
-productName: Campus Lost And Found
+productName: 拾回校园失物招领
+artifactName: LostAndFound-Setup-${version}.${ext}
 asar: true
 directories:
   output: release
 files:
   - main.cjs
   - package.json
+  - resources/icon.ico
 extraResources:
   - from: ../frontend/dist
     to: frontend
+  - from: ../backend/dist/campus-service
+    to: service
 win:
   target: nsis
+  executableName: CampusLostAndFound
+  icon: resources/icon.ico
+  signExecutable: false
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 拾回校园失物招领
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerLanguages: [zh_CN, en_US]
