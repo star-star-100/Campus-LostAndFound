@@ -5,11 +5,27 @@ export const claimStatus = {
   completed: '已完成', rejected: '已驳回', cancelled: '已取消',
 }
 export const roles = { member: '校园用户', staff: '工作人员', admin: '管理员' }
-export const shortDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' })
+const shortDate = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' })
 export const fullDate = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+const dateOnly = new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', dateStyle: 'long' })
+const shortDateOnly = new Intl.DateTimeFormat('zh-CN', { timeZone: 'UTC', month: 'long', day: 'numeric' })
+
+export function formatOccurrence(item, compact = false) {
+  if (item.occurred_date) {
+    return (compact ? shortDateOnly : dateOnly).format(new Date(item.occurred_date))
+  }
+  return (compact ? shortDate : fullDate).format(new Date(item.occurred_at))
+}
 
 export function localInputDate(date) {
   const value = new Date(date)
   value.setMinutes(value.getMinutes() - value.getTimezoneOffset())
   return value.toISOString().slice(0, 16)
+}
+
+export function localDateBoundary(day) {
+  const offset = -new Date(`${day}T00:00:00`).getTimezoneOffset()
+  const hour = String(Math.floor(Math.abs(offset) / 60)).padStart(2, '0')
+  const minute = String(Math.abs(offset) % 60).padStart(2, '0')
+  return `${day}T00:00:00${offset >= 0 ? '+' : '-'}${hour}:${minute}`
 }

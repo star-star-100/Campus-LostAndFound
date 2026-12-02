@@ -1,20 +1,22 @@
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Form, HTTPException, Response
-from sqlalchemy import func, or_, select
+from fastapi import APIRouter, Form, HTTPException, Query
+from sqlalchemy import func, or_, select, update
 
 from .board import Photo, parse_form
+from .media_store import Store
 from .models import Category, Claim, ClaimEvent, Item, Match, Media, Notification, User
 from .schemas import ClaimInput, ClaimStatus, Review
-from .security import Db, Member, Staff, now, utc
+from .security import Db, Member, Staff
 from .services import (CLAIM_ROW, ITEM_ROW, claim_access, claim_output, item_output, item_stats,
                        locked_item, notify, read_photo, record_claim, update_claim)
+from .timestamps import now, to_api
 
 router = APIRouter(prefix="/api", tags=["claims and management"])
 
 
 @router.post("/claims", status_code=201)
-def apply(db: Db, user: Member, data: Annotated[str, Form()], photo: Photo = None):
+def apply(db: Db, user: Member, store: Store, data: Annotated[str, Form()], photo: Photo = None):
     payload = parse_form(ClaimInput, data)
     content = read_photo(photo)
     item = locked_item(db, payload.item_id)
@@ -29,7 +31,7 @@ def apply(db: Db, user: Member, data: Annotated[str, Form()], photo: Photo = Non
     db.add(claim)
     db.flush()
     if content:
-        db.add(Media(claim_id=claim.id, content=content))
+        db.add(Media(claim_id=claim.id, **store.save(content, item_photo=False)))
     record_claim(db, claim, user, "pending")
     reviewers = db.scalars(select(User.id).where(User.active.is_(True), User.role.in_(("staff", "admin"))))
     for reviewer_id in reviewers:
@@ -46,9 +48,17 @@ def my_claims(db: Db, user: Member):
 
 
 @router.get("/admin/claims")
-def review_queue(db: Db, user: Staff, status: ClaimStatus | None = None):
+def review_queue(db: Db, user: Staff, status: ClaimStatus | None = None, before: int | None = None,
+                 limit: int | None = Query(None, ge=1, le=100)):
     query = CLAIM_ROW.where(Claim.status == status) if status else CLAIM_ROW
-    return [claim_output(row) for row in db.execute(query.order_by(Claim.id.desc()).limit(200))]
+    if before is not None:
+        query = query.where(Claim.id < before)
+    query = query.order_by(Claim.id.desc())
+    if limit is None:
+        return [claim_output(row) for row in db.execute(query.limit(200))]
+    rows = db.execute(query.limit(limit + 1)).all()
+    return {"results": [claim_output(row) for row in rows[:limit]],
+            "next_cursor": rows[limit - 1][0].id if len(rows) > limit else None}
 
 
 @router.get("/claims/{claim_id}")
@@ -57,18 +67,16 @@ def details(claim_id: int, db: Db, user: Member):
     history = db.execute(select(ClaimEvent, User.name).join(User, User.id == ClaimEvent.actor_id)
                          .where(ClaimEvent.claim_id == claim_id).order_by(ClaimEvent.id))
     return {**claim_output(row), "owned": row[0].applicant_id == user.id, "history": [
-        {"status": event.status, "actor": actor, "note": event.note, "created_at": utc(event.created_at)}
+        {"status": event.status, "actor": actor, "note": event.note, "created_at": to_api(event.created_at)}
         for event, actor in history
     ]}
 
 
 @router.get("/claims/{claim_id}/evidence")
-def evidence(claim_id: int, db: Db, user: Member):
+def evidence(claim_id: int, db: Db, user: Member, store: Store):
     claim_access(db, claim_id, user)
-    content = db.scalar(select(Media.content).where(Media.claim_id == claim_id))
-    if not content:
-        raise HTTPException(404, "找不到该认领证明")
-    return Response(content, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+    media = db.scalar(select(Media).where(Media.claim_id == claim_id))
+    return store.response(media, "找不到该认领证明")
 
 
 @router.post("/claims/{claim_id}/cancel")
@@ -87,15 +95,28 @@ def review(claim_id: int, action: Literal["approve", "reject", "handover"], payl
 
 
 @router.get("/notifications")
-def notifications(db: Db, user: Member):
+def notifications(db: Db, user: Member, page: int = Query(1, ge=1), page_size: int = Query(100, ge=1, le=100),
+                  kind: Literal["match", "claim", "system"] | None = None):
     query = select(Notification).where(Notification.user_id == user.id)
     unread = db.scalar(select(func.count()).select_from(query.where(Notification.read.is_(False)).subquery()))
-    rows = db.scalars(query.order_by(Notification.id.desc()).limit(100))
-    return {"unread": unread, "results": [
+    match = Notification.event_key.startswith("match:", autoescape=True)
+    claim = or_(*(Notification.event_key.startswith(prefix, autoescape=True)
+                  for prefix in ("claim:", "review:", "owner-claim:")))
+    if kind:
+        query = query.where({"match": match, "claim": claim, "system": ~(match | claim)}[kind])
+    total = db.scalar(select(func.count()).select_from(query.subquery()))
+    rows = db.scalars(query.order_by(Notification.id.desc()).offset((page - 1) * page_size).limit(page_size))
+    return {"unread": unread, "total": total, "page": page, "page_size": page_size, "results": [
         {"id": row.id, "title": row.title, "body": row.body, "read": row.read,
-         "claim_id": row.claim_id, "item_id": row.item_id, "created_at": utc(row.created_at)}
+         "claim_id": row.claim_id, "item_id": row.item_id, "created_at": to_api(row.created_at)}
         for row in rows
     ]}
+
+
+@router.patch("/notifications/read-all", status_code=204)
+def mark_all_read(db: Db, user: Member):
+    db.execute(update(Notification).where(Notification.user_id == user.id, Notification.read.is_(False)).values(read=True))
+    db.commit()
 
 
 @router.patch("/notifications/{notice_id}/read", status_code=204)

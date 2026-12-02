@@ -1,4 +1,5 @@
 import hmac
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -6,46 +7,60 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import OperationalError, SQLAlchemyError
+from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from . import accounts, board, claims
 from .config import Settings
-from .database import connect, migrate
+from .database import connect, database_revision
 from .security import Db
-from .seed import seed
 
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' blob:; font-src 'self'; connect-src 'self'; "
        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 WRITE_METHODS = {"POST", "PATCH", "DELETE", "PUT"}
+logger = logging.getLogger("uvicorn.error")
 
 
 def create_app(settings: Settings | None = None):
     settings = settings or Settings.load()
+    dialect = settings.database_url.get_backend_name()
+
+    def check_schema(engine):
+        try:
+            current, expected = database_revision(engine)
+        except SQLAlchemyError:
+            return "数据库暂时不可用，请检查服务配置", ()
+        if current != expected:
+            return "数据库结构未就绪。请先运行 python manage.py 执行迁移", current
+        return "", current
 
     @asynccontextmanager
     async def lifespan(app):
         engine = connect(settings)
         try:
-            migrate(engine)
-            seed(engine, settings)
             app.state.engine = engine
+            app.state.schema_issue, revision = check_schema(engine)
+            logger.info("Database driver=%s demo=%s schema=%s", dialect, settings.demo, ",".join(revision) or "unavailable")
             yield
         finally:
             engine.dispose()
 
     desktop = bool(settings.desktop_key)
-    app = FastAPI(title="校园失物招领 API", version="1.0.0", lifespan=lifespan,
+    app = FastAPI(title="校园失物招领 API", version="1.3.0", lifespan=lifespan,
                   docs_url=None if desktop else "/docs", redoc_url=None,
                   openapi_url=None if desktop else "/openapi.json")
     app.state.settings = settings
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
         if desktop and not hmac.compare_digest(request.headers.get("x-campus-desktop", "").encode(),
                                                settings.desktop_key.encode()):
             return JSONResponse({"detail": "请从桌面应用打开"}, status_code=403)
+        if request.url.path.startswith("/api/") and request.url.path != "/api/health" and app.state.schema_issue:
+            return JSONResponse({"detail": app.state.schema_issue}, status_code=503)
         if request.method in WRITE_METHODS:
             expected_origin = f"{request.url.scheme}://{request.headers.get('host', '')}"
             origin = request.headers.get("origin")
@@ -77,6 +92,10 @@ def create_app(settings: Settings | None = None):
 
     @app.get("/api/health")
     def health(db: Db):
+        if app.state.schema_issue:
+            app.state.schema_issue, _ = check_schema(app.state.engine)
+            if app.state.schema_issue:
+                return JSONResponse({"detail": app.state.schema_issue, "database": dialect}, status_code=503)
         db.execute(text("SELECT 1"))
         return {"status": "ok", "database": db.bind.dialect.name, "demo": settings.demo}
 

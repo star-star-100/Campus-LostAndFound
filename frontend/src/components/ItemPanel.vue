@@ -3,7 +3,7 @@ import { shallowRef, ref, watch } from 'vue'
 import { CalendarDays, MapPin, PackageCheck, Pencil, Tag, Trash2, UserRound } from '@lucide/vue'
 import { api } from '../api'
 import { useCampus } from '../campus'
-import { fullDate, itemStatus, kindLabel } from '../ui'
+import { formatOccurrence, itemStatus, kindLabel } from '../ui'
 import ItemPhoto from './ItemPhoto.vue'
 
 const props = defineProps({ id: { type: Number, required: true } })
@@ -52,7 +52,7 @@ async function withdraw() {
       <h3>{{ item.title }}</h3>
     </div>
     <div class="detail-facts">
-      <span><MapPin :size="17" />{{ item.location.name }}</span><span><CalendarDays :size="17" />{{ fullDate.format(new Date(item.occurred_at)) }}</span>
+      <span><MapPin :size="17" />{{ item.location.name }}</span><span><CalendarDays :size="17" />{{ formatOccurrence(item) }}</span>
       <span><Tag :size="17" />{{ item.category.name }}</span><span><UserRound :size="17" />发布者 · {{ item.publisher }}</span>
     </div>
     <div class="detail-description"><h4>物品描述</h4><p>{{ item.description }}</p></div>

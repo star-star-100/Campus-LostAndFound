@@ -1,30 +1,47 @@
 import argparse
 
 from alembic import command
-from alembic.config import Config
+from sqlalchemy import update
 
-from app.config import BACKEND_DIR, Settings
-from app.database import connect, migrate
-from app.seed import seed
+from app.config import Settings
+from app.database import connect, migration_config
+from app.models import Item
+from app.seed import prepare_database
 
 
 def main():
     parser = argparse.ArgumentParser(description="校园失物招领数据库迁移")
-    parser.add_argument("--revision", metavar="MESSAGE", help="按当前模型生成下一版迁移")
+    action = parser.add_mutually_exclusive_group()
+    action.add_argument("--revision", metavar="MESSAGE", help="按当前模型生成下一版迁移")
+    action.add_argument("--seed-demo", action="store_true", help="在指定的演示空库载入样例数据")
+    action.add_argument("--clear-demo-photos", action="store_true", help="清除正式库里的静态演示照片映射")
     args = parser.parse_args()
     settings = Settings.load()
-    engine = connect(settings)
+    if args.seed_demo and not settings.demo:
+        parser.error("--seed-demo requires CAMPUS_DEMO=1")
+    if args.clear_demo_photos:
+        if settings.demo:
+            parser.error("--clear-demo-photos requires CAMPUS_DEMO=0")
+        engine = connect(settings)
+        try:
+            with engine.begin() as connection:
+                result = connection.execute(update(Item).where(Item.sample_photo.is_not(None)).values(sample_photo=None))
+                print(f"Cleared {result.rowcount} demo photo references.")
+        finally:
+            engine.dispose()
+        return
     if args.revision:
-        config = Config()
-        config.set_main_option("script_location", str(BACKEND_DIR / "migrations").replace("%", "%%"))
-        with engine.connect() as connection:
-            config.attributes["connection"] = connection
-            command.revision(config, message=args.revision, autogenerate=True)
+        engine = connect(settings)
+        try:
+            config = migration_config()
+            with engine.connect() as connection:
+                config.attributes["connection"] = connection
+                command.revision(config, message=args.revision, autogenerate=True)
+        finally:
+            engine.dispose()
     else:
-        migrate(engine)
-        seed(engine, settings)
+        prepare_database(settings, demo=args.seed_demo)
         print("Database is ready.")
-    engine.dispose()
 
 
 if __name__ == "__main__":

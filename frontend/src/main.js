@@ -2,9 +2,10 @@ import { createApp } from 'vue'
 import { createRouter, createWebHashHistory } from 'vue-router'
 import App from './App.vue'
 import BoardView from './views/BoardView.vue'
-import ActivityView from './views/ActivityView.vue'
-import ManagementView from './views/ManagementView.vue'
 import './style.css'
+
+const ActivityView = () => import('./views/ActivityView.vue')
+const ManagementView = () => import('./views/ManagementView.vue')
 
 const router = createRouter({
   history: createWebHashHistory(),

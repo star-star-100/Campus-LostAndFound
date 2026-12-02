@@ -61,7 +61,7 @@ export function provideCampus() {
     if (!user.value) return
     const sessionId = user.value.id
     try {
-      const notifications = await api('/notifications')
+      const notifications = await api('/notifications?page_size=1')
       if (user.value?.id === sessionId) unread.value = notifications.unread
     } catch (error) {
       if (user.value?.id === sessionId) handleError(error)
@@ -70,6 +70,17 @@ export function provideCampus() {
 
   async function loadCatalog() {
     catalog.value = await api('/catalog')
+  }
+
+  async function touchSession() {
+    if (!user.value || document.visibilityState !== 'visible') return
+    const accountId = user.value.id
+    try {
+      const account = await api('/auth/me')
+      if (!account && user.value?.id === accountId) handleError({ status: 401 })
+    } catch {
+      // A temporary connection error should leave the current view available.
+    }
   }
 
   async function init() {
@@ -109,7 +120,7 @@ export function provideCampus() {
 
   const campus = {
     user, ready, demo, catalog, unread, change, itemLayout, dialog, toast, canReview,
-    init, loadCatalog, signedIn, signOut, show, close, requireUser, publish, refresh, tell, handleError, syncNotifications,
+    init, loadCatalog, signedIn, signOut, show, close, requireUser, publish, refresh, tell, handleError, syncNotifications, touchSession,
   }
   provide(campusKey, campus)
   return campus

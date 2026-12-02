@@ -1,28 +1,21 @@
 import hashlib
 import hmac
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, Response
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from .database import get_db
 from .models import LoginSession, User
+from .timestamps import now
 
 COOKIE = "campus_session"
 SESSION_AGE = 7 * 24 * 3600
 PASSWORD_ROUNDS = 600_000
 Db = Annotated[Session, Depends(get_db)]
-
-
-def now():
-    return datetime.now(UTC).replace(tzinfo=None)
-
-
-def utc(value):
-    return value.replace(tzinfo=UTC)
 
 
 def password_digest(password, salt):
@@ -54,9 +47,32 @@ def signed_in(db, user, request, response):
     token = secrets.token_urlsafe(32)
     db.add(LoginSession(token_hash=token_hash(token), user_id=user.id, expires_at=now() + timedelta(seconds=SESSION_AGE)))
     db.commit()
-    response.set_cookie(COOKIE, token, max_age=SESSION_AGE, httponly=True,
-                        secure=request.app.state.settings.secure_cookie, samesite="strict")
+    set_session_cookie(response, request, token, SESSION_AGE)
     return user
+
+
+def set_session_cookie(response, request, token, age):
+    response.set_cookie(COOKIE, token, max_age=age, httponly=True,
+                        secure=request.app.state.settings.secure_cookie, samesite="strict")
+
+
+def renew_session(db, request, response):
+    token = request.cookies[COOKIE]
+    digest = token_hash(token)
+    time = now()
+    cutoff = time + timedelta(days=1)
+    expires = db.scalar(select(LoginSession.expires_at).where(LoginSession.token_hash == digest))
+    if expires is None or not (time < expires <= cutoff):
+        return
+    result = db.execute(update(LoginSession).where(
+        LoginSession.token_hash == digest, LoginSession.expires_at > time,
+        LoginSession.expires_at <= cutoff,
+    ).values(expires_at=time + timedelta(seconds=SESSION_AGE)))
+    if result.rowcount:
+        db.commit()
+    expires = db.scalar(select(LoginSession.expires_at).where(LoginSession.token_hash == digest))
+    if expires and expires > time:
+        set_session_cookie(response, request, token, int((expires - time).total_seconds()))
 
 
 def optional_user(request: Request, db: Db):

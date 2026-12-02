@@ -1,12 +1,14 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
-import { ArrowDownWideNarrow, ArrowUpRight, CalendarDays, CheckCheck, ChevronDown, ChevronLeft,
+import { ArrowDownWideNarrow, ArrowUpRight, CalendarDays, CheckCheck, ChevronLeft,
   ChevronRight, CircleAlert, LayoutGrid, List, ListFilter, LocateFixed, MapPin, PackageCheck, PackageOpen, Plus, Search, X } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
 import { useCampus } from '../campus'
+import DateField from '../components/DateField.vue'
 import ItemPhoto from '../components/ItemPhoto.vue'
-import { itemStatus, kindLabel, shortDate } from '../ui'
+import SelectField from '../components/SelectField.vue'
+import { formatOccurrence, itemStatus, kindLabel, localDateBoundary } from '../ui'
 
 const { catalog, change, itemLayout, publish, show, loadCatalog, handleError } = useCampus()
 const route = useRoute()
@@ -22,11 +24,19 @@ const kind = computed(() => route.meta.kind)
 const mine = computed(() => Boolean(route.meta.mine))
 const query = computed(() => typeof route.query.q === 'string' ? route.query.q : '')
 const hero = computed(() => route.name === 'board' && !query.value)
+const sortOptions = [{ value: 'newest', label: '最新发生' }, { value: 'oldest', label: '最早发生' }]
+const statusOptions = [{ value: '', label: '全部状态' }, ...Object.entries(itemStatus).map(([value, label]) => ({ value, label }))]
+const categoryOptions = computed(() => catalogOptions('全部分类', catalog.value.categories))
+const locationOptions = computed(() => catalogOptions('全部地点', catalog.value.locations))
 const statsCards = [
   { key: 'lost', label: '正在寻找', icon: Search, tone: 'amber' },
   { key: 'found', label: '等待认领', icon: PackageOpen, tone: 'blue' },
   { key: 'returned', label: '已成功归还', icon: CheckCheck, tone: 'green' },
 ]
+
+function catalogOptions(label, rows) {
+  return [{ value: '', label }, ...rows.map(row => ({ value: row.id, label: row.name }))]
+}
 
 function setFilter(name, value) {
   filter[name] = value
@@ -53,7 +63,7 @@ const requestQuery = computed(() => {
   for (const field of ['category', 'location', 'status']) {
     if (filter[field]) params.set(field, filter[field])
   }
-  if (filter.since) params.set('since', new Date(filter.since + 'T00:00').toISOString())
+  if (filter.since) params.set('since', localDateBoundary(filter.since))
   return params.toString()
 })
 
@@ -121,13 +131,10 @@ function retry() {
         <p v-else-if="kind">{{ kind === 'lost' ? '看到这些失物时，可以发布拾获信息。' : '找到疑似属于你的物品后，可以提交认领申请。' }}</p>
       </div>
       <div class="board-tools">
-        <label class="select-wrap sort-select">
-          <ArrowDownWideNarrow :size="16" />
-          <select aria-label="排序" :value="filter.order" @change="setFilter('order', $event.target.value)">
-            <option value="newest">最新发生</option><option value="oldest">最早发生</option>
-          </select>
-          <ChevronDown :size="14" />
-        </label>
+        <SelectField class="sort-select" label="排序" :model-value="filter.order" :options="sortOptions"
+          @update:model-value="setFilter('order', $event)">
+          <template #leading><ArrowDownWideNarrow :size="16" /></template>
+        </SelectField>
         <div class="view-toggle" role="group" aria-label="显示方式">
           <button type="button" aria-label="卡片视图" title="卡片视图" :aria-pressed="itemLayout === 'grid'" @click="itemLayout = 'grid'"><LayoutGrid :size="17" /></button>
           <button type="button" aria-label="列表视图" title="列表视图" :aria-pressed="itemLayout === 'list'" @click="itemLayout = 'list'"><List :size="18" /></button>
@@ -142,16 +149,10 @@ function retry() {
       </div>
       <span v-else class="filter-caption"><ListFilter :size="17" /> 筛选发布</span>
       <div class="filters">
-        <label class="select-wrap"><select aria-label="物品分类" :value="filter.category" @change="setFilter('category', $event.target.value)">
-          <option value="">全部分类</option><option v-for="row in catalog.categories" :key="row.id" :value="row.id">{{ row.name }}</option>
-        </select><ChevronDown :size="14" /></label>
-        <label class="select-wrap"><select aria-label="发生地点" :value="filter.location" @change="setFilter('location', $event.target.value)">
-          <option value="">全部地点</option><option v-for="row in catalog.locations" :key="row.id" :value="row.id">{{ row.name }}</option>
-        </select><ChevronDown :size="14" /></label>
-        <label v-if="mine" class="select-wrap"><select aria-label="发布状态" :value="filter.status" @change="setFilter('status', $event.target.value)">
-          <option value="">全部状态</option><option v-for="(label, value) in itemStatus" :key="value" :value="value">{{ label }}</option>
-        </select><ChevronDown :size="14" /></label>
-        <label class="date-filter"><span>起始日期</span><input type="date" aria-label="起始日期" :value="filter.since" @change="setFilter('since', $event.target.value)"></label>
+        <SelectField label="物品分类" :model-value="filter.category" :options="categoryOptions" @update:model-value="setFilter('category', $event)" />
+        <SelectField label="发生地点" :model-value="filter.location" :options="locationOptions" @update:model-value="setFilter('location', $event)" />
+        <SelectField v-if="mine" label="发布状态" :model-value="filter.status" :options="statusOptions" @update:model-value="setFilter('status', $event)" />
+        <DateField label="起始日期" compact clearable :model-value="filter.since" @update:model-value="setFilter('since', $event)" />
         <button v-if="filter.category || filter.location || filter.since || filter.status" class="icon-button" aria-label="清除筛选" type="button" @click="reset"><X :size="18" /></button>
       </div>
     </div>
@@ -169,7 +170,7 @@ function retry() {
     </div>
     <div v-else class="cards-grid" :class="{ 'list-mode': itemLayout === 'list' }" :aria-busy="busy">
       <button v-for="item in cards" :key="item.id" type="button" class="item-card" @click="show('item', { id: item.id })">
-        <div class="item-visual"><ItemPhoto :item="item" /></div>
+        <div class="item-visual"><ItemPhoto :item="item" thumbnail /></div>
         <div class="card-content">
           <div class="card-labels">
             <span class="kind-pill" :class="item.kind">{{ kindLabel[item.kind] }}</span>
@@ -179,7 +180,7 @@ function retry() {
           <span class="category-name">{{ item.category.name }}</span>
           <div class="card-meta">
             <span><MapPin :size="14" />{{ item.location.name }}</span>
-            <span><CalendarDays :size="14" />{{ shortDate.format(new Date(item.occurred_at)) }}</span>
+            <span><CalendarDays :size="14" />{{ formatOccurrence(item, true) }}</span>
           </div>
         </div>
       </button>

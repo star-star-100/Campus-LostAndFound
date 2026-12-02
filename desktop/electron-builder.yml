@@ -18,7 +18,6 @@ win:
   target: nsis
   executableName: CampusLostAndFound
   icon: resources/icon.ico
-  signExecutable: false
 nsis:
   oneClick: true
   perMachine: false

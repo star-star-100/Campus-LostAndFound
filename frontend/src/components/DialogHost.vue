@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Info, X } from '@lucide/vue'
 import { useCampus } from '../campus'
 import AccountPanel from './AccountPanel.vue'
@@ -15,11 +15,12 @@ const title = computed(() => ({
   publish: props.dialog.item ? '编辑发布' : '发布信息', claim: '认领详情', apply: '提交认领申请',
 }[props.dialog.type]))
 onMounted(() => shell.value?.showModal())
+onBeforeUnmount(() => shell.value?.close())
 </script>
 
 <template>
   <dialog ref="shell" class="sheet" :class="{ 'sheet-wide': ['item', 'publish', 'claim'].includes(dialog.type) }"
-    aria-labelledby="sheet-title" @cancel.prevent="close">
+    aria-modal="true" aria-labelledby="sheet-title" @cancel.prevent="close">
     <header class="sheet-header"><h2 id="sheet-title">{{ title }}</h2>
       <button class="icon-button" type="button" aria-label="关闭弹窗" @click="close"><X :size="21" /></button>
     </header>

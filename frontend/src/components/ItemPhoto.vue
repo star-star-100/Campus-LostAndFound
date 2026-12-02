@@ -1,10 +1,13 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { ImageOff, PackageOpen } from '@lucide/vue'
+import { useCampus } from '../campus'
 
-const props = defineProps({ item: { type: Object, required: true } })
+const props = defineProps({ item: { type: Object, required: true }, thumbnail: Boolean })
+const { demo } = useCampus()
 const failed = ref(false)
-const source = computed(() => props.item.photo || (Number.isInteger(props.item.sample_photo) ? `/photos/item-${props.item.sample_photo}.webp` : null))
+const source = computed(() => (props.thumbnail && props.item.thumbnail) || props.item.photo ||
+  (demo.value && Number.isInteger(props.item.sample_photo) ? `/photos/item-${props.item.sample_photo}.webp` : null))
 watch(source, () => { failed.value = false })
 </script>
 

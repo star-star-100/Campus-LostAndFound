@@ -2,6 +2,8 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from fastapi import Request
 from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine
@@ -24,19 +26,32 @@ def connect(settings: Settings) -> Engine:
         def configure_sqlite(connection, record):
             cursor = connection.cursor()
             cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.execute("PRAGMA journal_mode=WAL")
             cursor.close()
     return engine
 
 
-def migrate(engine: Engine, directory: Path = BACKEND_DIR / "migrations"):
+def migration_config(directory: Path = BACKEND_DIR / "migrations"):
     config = Config()
     config.set_main_option("script_location", str(directory).replace("%", "%%"))
+    return config
+
+
+def database_revision(engine: Engine):
+    expected = ScriptDirectory.from_config(migration_config()).get_heads()
+    with engine.connect() as connection:
+        current = MigrationContext.configure(connection).get_current_heads()
+    return tuple(current), tuple(expected)
+
+
+def migrate(engine: Engine, directory: Path = BACKEND_DIR / "migrations", *, media_dir: Path | None = None):
+    config = migration_config(directory)
+    config.attributes["media_dir"] = media_dir
     with engine.connect() as connection:
         sqlite = connection.dialect.name == "sqlite"
         config.attributes["connection"] = connection
         if sqlite:
             # A batch migration can replace a table referenced by other tables.
+            connection.exec_driver_sql("PRAGMA journal_mode=WAL")
             connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
             connection.commit()
         try:

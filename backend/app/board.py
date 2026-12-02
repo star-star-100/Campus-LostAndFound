@@ -1,15 +1,19 @@
-from datetime import UTC, datetime
+from datetime import datetime
+from re import fullmatch
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from pydantic import ValidationError
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.dialects.mysql import match
 
+from .media_store import Store
 from .models import Category, Claim, Item, Location, Media
 from .schemas import ItemInput, ItemOutput, ItemPage, Kind, Vocabulary
-from .security import Db, Member, OptionalUser, now
+from .security import Db, Member, OptionalUser
 from .services import (ITEM_ROW, apply_item_fields, can_view_item, item_details, item_output,
                        item_stats, locked_item, read_photo, refresh_matches, withdraw)
+from .timestamps import now, to_db
 
 router = APIRouter(prefix="/api", tags=["board"])
 Photo = Annotated[UploadFile | None, File()]
@@ -33,6 +37,18 @@ def stats(db: Db):
     return item_stats(db)
 
 
+def search_filter(db, term):
+    exact = or_(Item.title.contains(term, autoescape=True), Item.description.contains(term, autoescape=True))
+    if db.bind.dialect.name == "mysql" and fullmatch("[\u4e00-\u9fff]{2,}", term):
+        token_size, global_stopwords, session_stopwords = db.execute(text(
+            "SELECT @@ngram_token_size, @@global.innodb_ft_server_stopword_table, @@session.innodb_ft_user_stopword_table"
+        )).one()
+        if len(term) >= token_size and not (global_stopwords or session_stopwords):
+            indexed = match(Item.title, Item.description, against=f'"{term}"').in_boolean_mode()
+            return indexed & exact
+    return exact
+
+
 @router.get("/items", response_model=ItemPage)
 def items(db: Db, user: OptionalUser, kind: Kind | None = None, mine: bool = False,
           q: str = Query("", max_length=100), category: int | None = None, location: int | None = None,
@@ -51,11 +67,14 @@ def items(db: Db, user: OptionalUser, kind: Kind | None = None, mine: bool = Fal
     if location:
         filters.append(Item.location_id == location)
     if term := q.strip():
-        filters.append(or_(Item.title.contains(term, autoescape=True), Item.description.contains(term, autoescape=True)))
+        filters.append(search_filter(db, term))
     if since is not None:
         if since.tzinfo is None:
             raise HTTPException(422, "时间筛选需要时区")
-        filters.append(Item.occurred_at >= since.astimezone(UTC).replace(tzinfo=None))
+        filters.append(or_(
+            Item.occurred_date >= since.date(),
+            Item.occurred_date.is_(None) & (Item.occurred_at >= to_db(since)),
+        ))
     total = db.scalar(select(func.count()).select_from(Item).where(*filters))
     sorting = (Item.occurred_at.asc(), Item.id.asc()) if order == "oldest" else (Item.occurred_at.desc(), Item.id.desc())
     rows = db.execute(ITEM_ROW.where(*filters).order_by(*sorting).offset((page - 1) * page_size).limit(page_size))
@@ -68,7 +87,7 @@ def details(item_id: int, db: Db, user: OptionalUser):
 
 
 @router.post("/items", response_model=ItemOutput, status_code=201)
-def publish(db: Db, user: Member, data: Annotated[str, Form()], photo: Photo = None):
+def publish(db: Db, user: Member, store: Store, data: Annotated[str, Form()], photo: Photo = None):
     payload = parse_form(ItemInput, data)
     content = read_photo(photo)
     item = Item(kind=payload.kind, status="open", owner_id=user.id, created_at=now())
@@ -76,13 +95,13 @@ def publish(db: Db, user: Member, data: Annotated[str, Form()], photo: Photo = N
     db.add(item)
     refresh_matches(db, item)
     if content:
-        db.add(Media(item_id=item.id, content=content))
+        db.add(Media(item_id=item.id, **store.save(content, item_photo=True)))
     db.commit()
     return item_details(db, item.id, user)
 
 
 @router.patch("/items/{item_id}", response_model=ItemOutput)
-def edit(item_id: int, db: Db, user: Member, data: Annotated[str, Form()], photo: Photo = None):
+def edit(item_id: int, db: Db, user: Member, store: Store, data: Annotated[str, Form()], photo: Photo = None):
     payload = parse_form(ItemInput, data)
     content = read_photo(photo)
     db.execute(select(Category.id).where(Category.id == payload.category_id).with_for_update()).all()
@@ -96,10 +115,12 @@ def edit(item_id: int, db: Db, user: Member, data: Annotated[str, Form()], photo
     apply_item_fields(db, item, payload)
     if content:
         media = db.scalar(select(Media).where(Media.item_id == item.id))
+        values = store.save(content, item_photo=True)
         if media is None:
-            db.add(Media(item_id=item.id, content=content))
+            db.add(Media(item_id=item.id, **values))
         else:
-            media.content = content
+            for key, value in values.items():
+                setattr(media, key, value)
         item.sample_photo = None
     refresh_matches(db, item)
     db.commit()
@@ -116,11 +137,9 @@ def remove(item_id: int, db: Db, user: Member):
 
 
 @router.get("/items/{item_id}/photo")
-def photo(item_id: int, db: Db, user: OptionalUser):
+def photo(item_id: int, db: Db, user: OptionalUser, store: Store, size: Literal["full", "thumbnail"] = "full"):
     item = db.get(Item, item_id)
     if item is None or not can_view_item(item, user):
         raise HTTPException(404, "找不到该图片")
-    content = db.scalar(select(Media.content).where(Media.item_id == item_id))
-    if not content:
-        raise HTTPException(404, "找不到该图片")
-    return Response(content, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+    media = db.scalar(select(Media).where(Media.item_id == item_id))
+    return store.response(media, "找不到该图片", thumbnail=size == "thumbnail")

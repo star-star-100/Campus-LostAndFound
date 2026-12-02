@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 Username = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[a-z0-9_]{3,32}$")]
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
@@ -33,7 +33,14 @@ class ItemInput(Payload):
     description: str = Field(min_length=5, max_length=1400)
     category_id: int = Field(gt=0)
     location_id: int = Field(gt=0)
-    occurred_at: AwareDatetime
+    occurred_at: AwareDatetime | None = None
+    occurred_date: date | None = None
+
+    @model_validator(mode="after")
+    def require_occurrence(self):
+        if (self.occurred_at is None) == (self.occurred_date is None):
+            raise ValueError("请提供发生日期或带时区的具体时间")
+        return self
 
 
 class ClaimInput(Payload):
@@ -58,6 +65,11 @@ class UserOutput(BaseModel):
     active: bool
 
 
+class UserPage(BaseModel):
+    results: list[UserOutput]
+    next_cursor: int | None
+
+
 class Vocabulary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
@@ -70,13 +82,15 @@ class ItemOutput(BaseModel):
     status: str
     title: str
     description: str
-    occurred_at: datetime
+    occurred_at: datetime | None
+    occurred_date: date | None
     created_at: datetime
     category: Vocabulary
     location: Vocabulary
     publisher: str
     owned: bool
     photo: str | None
+    thumbnail: str | None
     sample_photo: int | None
 
 

@@ -4,10 +4,12 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .config import Settings
+from .database import connect, migrate
 from .models import Category, Claim, Item, Location, User
 from .schemas import Registration
-from .security import hash_password, now
+from .security import hash_password
 from .services import notify, record_claim, refresh_matches
+from .timestamps import now
 
 CATEGORIES = ("电子设备", "随身物品", "证件卡片", "钥匙配件", "运动用品", "书籍文具", "其他物品")
 LOCATIONS = ("图书馆", "综合教学楼", "第一食堂", "体育馆", "宿舍区", "学生活动中心", "东门")
@@ -27,19 +29,28 @@ SAMPLES = (
 )
 
 
-def seed(engine, settings: Settings):
+def seed(engine, settings: Settings, *, demo=False):
     with Session(engine) as db:
         if not db.scalar(select(func.count()).select_from(Category)):
             db.add_all(Category(name=name) for name in CATEGORIES)
         if not db.scalar(select(func.count()).select_from(Location)):
             db.add_all(Location(name=name) for name in LOCATIONS)
         first_user = not db.scalar(select(func.count()).select_from(User))
-        if first_user and settings.demo:
+        if first_user and demo and settings.demo:
             seed_demo(db)
         elif first_user and settings.admin_username and settings.admin_password:
             account = Registration(username=settings.admin_username, password=settings.admin_password, name="系统管理员")
             db.add(User(username=account.username, name=account.name, password_hash=hash_password(account.password), role="admin"))
         db.commit()
+
+
+def prepare_database(settings: Settings, *, demo=False):
+    engine = connect(settings)
+    try:
+        migrate(engine, media_dir=settings.media_dir)
+        seed(engine, settings, demo=demo)
+    finally:
+        engine.dispose()
 
 
 def seed_demo(db):

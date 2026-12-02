@@ -1,12 +1,13 @@
-from datetime import UTC, timedelta
+from datetime import date, datetime, time, timedelta
 from io import BytesIO
 
 from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import delete, func, or_, select
 
+from .matching import match_score, matching_weights
 from .models import Category, Claim, ClaimEvent, Item, Location, Match, Media, Notification, User
-from .security import now, utc
+from .timestamps import now, to_api, to_db
 
 ITEM_ROW = (
     select(Item, Category, Location, User.name, Media.id.label("media_id"))
@@ -37,10 +38,12 @@ def item_output(row, user):
     item, category, location, publisher, media_id = row
     return {
         "id": item.id, "kind": item.kind, "status": item.status, "title": item.title,
-        "description": item.description, "occurred_at": utc(item.occurred_at), "created_at": utc(item.created_at),
+        "description": item.description, "occurred_at": to_api(item.occurred_at) if item.occurred_date is None else None,
+        "occurred_date": item.occurred_date, "created_at": to_api(item.created_at),
         "category": category, "location": location, "publisher": publisher,
         "owned": bool(user and item.owner_id == user.id),
         "photo": f"/api/items/{item.id}/photo" if media_id else None,
+        "thumbnail": f"/api/items/{item.id}/photo?size=thumbnail" if media_id else None,
         "sample_photo": item.sample_photo,
     }
 
@@ -66,7 +69,7 @@ def locked_item(db, item_id):
 def claim_output(row):
     claim, title, applicant, media_id = row
     return {"id": claim.id, "item_id": claim.item_id, "title": title, "applicant": applicant,
-            "description": claim.description, "status": claim.status, "created_at": utc(claim.created_at),
+            "description": claim.description, "status": claim.status, "created_at": to_api(claim.created_at),
             "photo": f"/api/claims/{claim.id}/evidence" if media_id else None}
 
 
@@ -166,17 +169,24 @@ def apply_item_fields(db, item, payload):
     category = db.scalar(select(Category).where(Category.id == payload.category_id).with_for_update())
     if category is None or db.get(Location, payload.location_id) is None:
         raise HTTPException(422, "请选择有效的分类和地点")
-    occurred_at = payload.occurred_at.astimezone(UTC).replace(tzinfo=None)
-    if occurred_at > now() + timedelta(minutes=10):
-        raise HTTPException(422, "发生时间不能晚于现在")
+    if payload.occurred_date is not None:
+        if payload.occurred_date > date.today():
+            raise HTTPException(422, "发生日期不能晚于今天")
+        occurred_at = datetime.combine(payload.occurred_date, time.min)
+    else:
+        occurred_at = to_db(payload.occurred_at)
+        if occurred_at > now() + timedelta(minutes=10):
+            raise HTTPException(422, "发生时间不能晚于现在")
     for field in ("title", "description", "category_id", "location_id"):
         setattr(item, field, getattr(payload, field))
     item.occurred_at = occurred_at
+    item.occurred_date = payload.occurred_date
 
 
 def refresh_matches(db, item):
     db.flush()
     db.execute(delete(Match).where(or_(Match.lost_id == item.id, Match.found_id == item.id)))
+    weights = matching_weights(db)
     candidates = db.scalars(select(Item).where(
         Item.kind != item.kind, Item.status == "open", Item.category_id == item.category_id,
         Item.owner_id != item.owner_id, Item.occurred_at.between(item.occurred_at - timedelta(days=14),
@@ -186,11 +196,8 @@ def refresh_matches(db, item):
         lost, found = (item, candidate) if item.kind == "lost" else (candidate, item)
         if found.occurred_at < lost.occurred_at - timedelta(days=1):
             continue
-        left, right = set(lost.title.lower()) - set(" ·-， "), set(found.title.lower()) - set(" ·-， ")
-        title_score = 35 * len(left & right) / max(1, len(left | right))
-        days = abs((found.occurred_at - lost.occurred_at).total_seconds()) / 86400
-        score = round(30 + title_score + (25 if lost.location_id == found.location_id else 0) + max(0, 10 - days))
-        if score < 70:
+        score = match_score(lost, found, weights)
+        if score < weights["threshold"]:
             continue
         db.add(Match(lost_id=lost.id, found_id=found.id, score=score))
         key = f"match:{lost.id}:{found.id}"
