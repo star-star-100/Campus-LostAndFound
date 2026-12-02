@@ -1,7 +1,8 @@
 fastapi>=0.115
 uvicorn[standard]>=0.30
 sqlalchemy>=2.0.30
-pymysql>=1.1
+# [rsa] 附带 cryptography：MySQL 8 默认 caching_sha2_password 认证需要它
+PyMySQL[rsa]>=1.2
 alembic>=1.13
 pydantic>=2.7
 pydantic-settings>=2.3
