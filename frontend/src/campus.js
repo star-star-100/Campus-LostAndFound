@@ -1,0 +1,119 @@
+import { computed, inject, provide, ref, shallowRef } from 'vue'
+import { useRouter } from 'vue-router'
+import { api } from './api'
+
+const campusKey = Symbol('campus')
+
+export function provideCampus() {
+  const router = useRouter()
+  const user = ref(null)
+  const ready = ref(false)
+  const demo = ref(false)
+  const catalog = ref({ categories: [], locations: [] })
+  const unread = ref(0)
+  const change = ref(0)
+  const dialog = shallowRef(null)
+  const toast = ref('')
+  const canReview = computed(() => ['staff', 'admin'].includes(user.value?.role))
+  let afterLogin = null
+  let timer
+
+  function tell(message) {
+    toast.value = message
+    clearTimeout(timer)
+    timer = setTimeout(() => { toast.value = '' }, 4200)
+  }
+
+  function show(type, props = {}) {
+    afterLogin = null
+    dialog.value = { type, ...props }
+  }
+
+  function close() {
+    afterLogin = null
+    dialog.value = null
+  }
+
+  function requireUser(action) {
+    if (user.value) {
+      action()
+      return
+    }
+    show('auth')
+    afterLogin = action
+  }
+
+  function publish(kind = 'lost') {
+    requireUser(() => show('publish', { kind }))
+  }
+
+  function handleError(error) {
+    if (error.status === 401 && user.value) {
+      user.value = null
+      unread.value = 0
+      show('auth')
+      tell('登录已失效，请重新登录')
+    }
+  }
+
+  async function syncNotifications() {
+    if (!user.value) return
+    const sessionId = user.value.id
+    try {
+      const notifications = await api('/notifications')
+      if (user.value?.id === sessionId) unread.value = notifications.unread
+    } catch (error) {
+      if (user.value?.id === sessionId) handleError(error)
+    }
+  }
+
+  async function loadCatalog() {
+    catalog.value = await api('/catalog')
+  }
+
+  async function init() {
+    await Promise.allSettled([
+      api('/health').then(status => { demo.value = status.demo }),
+      api('/auth/me').then(account => { user.value = account; return syncNotifications() }),
+      loadCatalog(),
+    ])
+    ready.value = true
+  }
+
+  function signedIn(account) {
+    const action = afterLogin
+    user.value = account
+    close()
+    change.value++
+    syncNotifications()
+    tell(`欢迎，${account.name}`)
+    action?.()
+  }
+
+  async function signOut() {
+    await api('/auth/logout', { method: 'POST' })
+    user.value = null
+    unread.value = 0
+    close()
+    router.push('/')
+    change.value++
+    tell('已退出登录')
+  }
+
+  function refresh(message) {
+    if (message) tell(message)
+    change.value++
+    syncNotifications()
+  }
+
+  const campus = {
+    user, ready, demo, catalog, unread, change, dialog, toast, canReview,
+    init, loadCatalog, signedIn, signOut, show, close, requireUser, publish, refresh, tell, handleError, syncNotifications,
+  }
+  provide(campusKey, campus)
+  return campus
+}
+
+export function useCampus() {
+  return inject(campusKey)
+}
