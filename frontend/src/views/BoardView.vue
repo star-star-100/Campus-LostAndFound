@@ -1,14 +1,14 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { ArrowDownWideNarrow, ArrowUpRight, CalendarDays, CheckCheck, ChevronDown, ChevronLeft,
-  ChevronRight, CircleAlert, ListFilter, LocateFixed, MapPin, PackageCheck, PackageOpen, Plus, Search, X } from '@lucide/vue'
+  ChevronRight, CircleAlert, LayoutGrid, List, ListFilter, MapPin, PackageCheck, PackageOpen, Plus, Search, X } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
 import { useCampus } from '../campus'
 import ItemPhoto from '../components/ItemPhoto.vue'
 import { itemStatus, kindLabel, shortDate } from '../ui'
 
-const { catalog, change, publish, show, loadCatalog, handleError } = useCampus()
+const { catalog, change, itemLayout, publish, show, loadCatalog, handleError } = useCampus()
 const route = useRoute()
 const cards = ref([])
 const total = ref(0)
@@ -87,21 +87,14 @@ function retry() {
 <template>
   <section v-if="hero" class="hero">
     <div class="hero-content">
-      <div class="hero-kicker"><LocateFixed :size="16" /> 校园互助服务</div>
-      <h1>寻找与归还失物</h1>
-      <p>浏览校园里的失物线索，或发布你遗失、拾获的物品。</p>
+      <h1>校园失物大厅</h1>
+      <p>查找校园里的失物线索，或发布你遗失、拾获的物品。</p>
       <div class="hero-actions">
         <button class="button hero-primary" type="button" @click="publish('lost')"><Plus :size="17" />发布寻物</button>
         <button class="button hero-secondary" type="button" @click="publish('found')"><PackageCheck :size="17" />登记拾获</button>
       </div>
     </div>
-    <div class="hero-art" aria-hidden="true">
-      <div class="orbit o1"></div><div class="orbit o2"></div><div class="orbit o3"></div>
-      <div class="orbit-node one"></div><div class="orbit-node two"></div>
-      <div class="art-map-pin"><MapPin :size="53" :stroke-width="1.45" /></div>
-      <div class="art-tag art-tag-found"><PackageCheck :size="19" /></div>
-      <div class="art-tag art-tag-lost"><Search :size="17" /></div>
-    </div>
+    <div class="hero-photo" aria-hidden="true"></div>
   </section>
 
   <section v-if="hero" class="summary-grid" aria-label="物品统计">
@@ -114,20 +107,25 @@ function retry() {
   <section class="board">
     <div class="section-heading">
       <div>
-        <h2 v-if="hero">物品公告</h2>
+        <h2 v-if="hero">物品公告 <small v-if="!busy && total">{{ total }} 件</small></h2>
         <h1 v-else>{{ query ? '搜索结果' : route.meta.title }}</h1>
         <p v-if="query">关键词「{{ query }}」</p>
-        <p v-else-if="hero">查看校园内最新发布的物品信息</p>
         <p v-else-if="mine">查看、编辑或撤回你发布的物品。</p>
-        <p v-else>{{ kind === 'lost' ? '看到这些失物时，可以发布拾获信息。' : '找到疑似属于你的物品后，可以提交认领申请。' }}</p>
+        <p v-else-if="kind">{{ kind === 'lost' ? '看到这些失物时，可以发布拾获信息。' : '找到疑似属于你的物品后，可以提交认领申请。' }}</p>
       </div>
-      <label class="select-wrap sort-select">
-        <ArrowDownWideNarrow :size="16" />
-        <select aria-label="排序" :value="filter.order" @change="setFilter('order', $event.target.value)">
-          <option value="newest">最新发生</option><option value="oldest">最早发生</option>
-        </select>
-        <ChevronDown :size="14" />
-      </label>
+      <div class="board-tools">
+        <label class="select-wrap sort-select">
+          <ArrowDownWideNarrow :size="16" />
+          <select aria-label="排序" :value="filter.order" @change="setFilter('order', $event.target.value)">
+            <option value="newest">最新发生</option><option value="oldest">最早发生</option>
+          </select>
+          <ChevronDown :size="14" />
+        </label>
+        <div class="view-toggle" role="group" aria-label="显示方式">
+          <button type="button" aria-label="卡片视图" title="卡片视图" :aria-pressed="itemLayout === 'grid'" @click="itemLayout = 'grid'"><LayoutGrid :size="17" /></button>
+          <button type="button" aria-label="列表视图" title="列表视图" :aria-pressed="itemLayout === 'list'" @click="itemLayout = 'list'"><List :size="18" /></button>
+        </div>
+      </div>
     </div>
     <div class="board-toolbar">
       <div v-if="!mine" class="segmented" aria-label="物品类型">
@@ -162,14 +160,14 @@ function retry() {
       <RouterLink v-else-if="query" :to="{ name: route.name }" class="button secondary">清空搜索</RouterLink>
       <button v-else class="button secondary" type="button" @click="reset">清除筛选</button>
     </div>
-    <div v-else class="cards-grid" :aria-busy="busy">
+    <div v-else class="cards-grid" :class="{ 'list-mode': itemLayout === 'list' }" :aria-busy="busy">
       <button v-for="item in cards" :key="item.id" type="button" class="item-card" @click="show('item', { id: item.id })">
-        <div class="item-visual">
-          <ItemPhoto :item="item" />
-          <span class="kind-pill" :class="item.kind">{{ kindLabel[item.kind] }}</span>
-          <span v-if="item.status !== 'open'" class="status image-status" :class="item.status">{{ itemStatus[item.status] }}</span>
-        </div>
+        <div class="item-visual"><ItemPhoto :item="item" /></div>
         <div class="card-content">
+          <div class="card-labels">
+            <span class="kind-pill" :class="item.kind">{{ kindLabel[item.kind] }}</span>
+            <span v-if="item.status !== 'open'" class="status" :class="item.status">{{ itemStatus[item.status] }}</span>
+          </div>
           <div class="card-title-row"><h3>{{ item.title }}</h3><ArrowUpRight :size="17" /></div>
           <span class="category-name">{{ item.category.name }}</span>
           <div class="card-meta">

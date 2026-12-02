@@ -8,6 +8,7 @@ files:
   - main.cjs
   - package.json
   - resources/icon.ico
+  - startup/**/*
 extraResources:
   - from: ../frontend/dist
     to: frontend
@@ -19,11 +20,11 @@ win:
   icon: resources/icon.ico
   signExecutable: false
 nsis:
-  oneClick: false
-  allowToChangeInstallationDirectory: true
+  oneClick: true
   perMachine: false
   createDesktopShortcut: true
   createStartMenuShortcut: true
+  runAfterFinish: true
   shortcutName: 拾回校园失物招领
   installerIcon: resources/icon.ico
   uninstallerIcon: resources/icon.ico

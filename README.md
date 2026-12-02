@@ -1,14 +1,16 @@
 # 拾回 · 校园失物招领
 
-这是面向 Windows 的 V1 演示版。客户端自带 FastAPI 服务和一套 SQLite 演示库，首次启动会创建 12 条物品记录和三类演示账号，可在离线环境运行。Vue 界面也可以通过浏览器访问独立启动的 FastAPI 服务。
+这是面向 Windows 的 1.1 桌面演示版。客户端自带 FastAPI 服务和一套 SQLite 演示库，首次启动会创建 12 条物品记录和三类演示账号，可在离线环境运行。Vue 界面也可以通过浏览器访问独立启动的 FastAPI 服务。
 
 ## 安装与试用
 
-运行 `desktop/release/LostAndFound-Setup-1.0.0.exe`，按提示安装。安装后从开始菜单或桌面快捷方式打开「拾回校园失物招领」。安装包自带运行时，已在 Windows 11 x64 验证。
+复制或转发 `desktop/release/LostAndFound-Setup-1.1.0.exe` 即可分发。每台 Windows x64 电脑双击这个文件后会为当前用户安装。启动时会播放定位标记动画，再打开失物大厅。之后可从开始菜单或桌面快捷方式进入「拾回校园失物招领」。
+
+安装包自带运行时。每台电脑默认拥有独立的本地数据库。已有 1.0 版可以直接安装升级，应用沿用当前用户的数据目录。
 
 本版以未签名的安装包交付。免安装试用可直接双击 `desktop/release/win-unpacked/CampusLostAndFound.exe`，运行时保留同目录的文件。
 
-首次打开可以直接浏览公告。在右上角打开「登录」，选择任一快捷演示账号。三个账号的密码均为 `Campus123!`。
+首次打开可以直接浏览公告。公告区右上角可切换卡片视图和列表视图。在右上角打开「登录」，选择任一快捷演示账号。三个账号的密码均为 `Campus123!`。
 
 | 账号 | 界面权限 |
 | --- | --- |
@@ -65,10 +67,12 @@ npm.cmd run dev:web
 | 匹配、通知和认领事务 | [services.py](backend/app/services.py) |
 | 数据模型与演示数据 | [models.py](backend/app/models.py)、[seed.py](backend/app/seed.py) |
 | 数据库迁移 | [backend/migrations](backend/migrations)、[数据库维护说明](database/README.md) |
-| Windows 打包和服务启动 | [desktop](desktop)、[总体架构](docs/architecture.md) |
+| Windows 打包、服务与启动动画 | [desktop](desktop)、[启动界面](desktop/startup)、[总体架构](docs/architecture.md) |
 
 回归测试在 `backend` 目录执行 `.venv/Scripts/python.exe -m unittest discover -s tests -v`。默认使用临时 SQLite，设置 `CAMPUS_TEST_MYSQL_URL` 可在 **独立测试库** 上运行同一套测试。
 
 ## 开发流程参考
+
+[开发进度](docs/progress.md)记录各版本功能、验证结果和下一验收点。
 
 [独立客户端开发流程](docs/01-desktop-workflow.md)和[网页端开发流程](docs/02-web-workflow.md)保留了后续规划。V1 的数据库实现范围见[数据库维护说明](database/README.md)，V1 的功能清单、与需求文档的偏差及已知不足见[版本评审](docs/v1.0-review.md)，待修的缺陷与未实现项按严重度记录在[已知问题清单](docs/known-issues.md)。

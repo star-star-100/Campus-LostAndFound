@@ -12,6 +12,7 @@ export function provideCampus() {
   const catalog = ref({ categories: [], locations: [] })
   const unread = ref(0)
   const change = ref(0)
+  const itemLayout = ref('grid')
   const dialog = shallowRef(null)
   const toast = ref('')
   const canReview = computed(() => ['staff', 'admin'].includes(user.value?.role))
@@ -107,7 +108,7 @@ export function provideCampus() {
   }
 
   const campus = {
-    user, ready, demo, catalog, unread, change, dialog, toast, canReview,
+    user, ready, demo, catalog, unread, change, itemLayout, dialog, toast, canReview,
     init, loadCatalog, signedIn, signOut, show, close, requireUser, publish, refresh, tell, handleError, syncNotifications,
   }
   provide(campusKey, campus)
