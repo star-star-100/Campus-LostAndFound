@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, ChevronDown, CircleHelp, Compass, FileText, LayoutGrid, MapPin, Menu, PackageCheck,
+import { Bell, ChevronDown, CircleHelp, Compass, FileText, LayoutGrid, LocateFixed, Menu, PackageCheck,
   PackageSearch, Plus, Search, ShieldCheck, Sparkles, UserRound, X } from '@lucide/vue'
 import { useCampus } from '../campus'
 import { roles } from '../ui'
@@ -60,7 +60,7 @@ onUnmounted(() => window.removeEventListener('keydown', shortcut))
     <button v-if="menu" class="mobile-overlay" type="button" aria-label="关闭导航" @click="menu = false"></button>
     <aside class="sidebar" :class="{ 'sidebar-open': menu }">
       <RouterLink class="brand" to="/">
-        <span class="brand-icon"><MapPin :size="25" :stroke-width="2.3" /></span>
+        <span class="brand-icon"><LocateFixed :size="23" :stroke-width="1.8" /></span>
         <span><strong>拾回</strong><small>校园失物招领</small></span>
       </RouterLink>
       <nav aria-label="主导航">

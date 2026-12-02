@@ -10,21 +10,24 @@ Vue 业务页面同时用于桌面端和浏览器。API 负责输入校验、账
 
 ```mermaid
 flowchart LR
-  P[待审核] --> A[待交接]
+  P[待审核] -->|工作人员通过| A[待交接]
   P --> R[已驳回]
   P --> X[已取消]
-  A --> C[已完成]
+  A -->|工作人员登记交还| H[待确认收回]
+  H -->|申请人确认收到| C[已完成]
 ```
 
-工作人员通过申请后，物品从进行中变为待交接，该物品的其他待审核申请在同一个事务中结束。完成实际交接后，申请变为已完成，物品变为已归还。撤回进行中的物品也会关闭仍待审核的申请。处理时间、处理人及备注记录在认领历史内。
+工作人员通过申请后，物品从进行中变为待交接，该物品的其他待审核申请在同一个事务中结束。工作人员登记实际交还，申请进入待确认收回。申请人确认收到后，系统在同一个事务里标记申请已完成、物品已归还，并写入处理时间、操作人和通知。撤回进行中的物品也会关闭仍待审核的申请。
 
 MySQL 使用物品行锁串行化同一物品的申请与审核操作。SQLite 使用 `BEGIN IMMEDIATE` 串行化写事务。已变化的状态返回 409，图片、认领历史及通知与相关业务更新一同提交。
 
+## 界面设计
+
+桌面壳采用浅色导航、暖白内容区和低饱和藏蓝。大厅用 Vue 与 CSS 绘制定位图形。颜色令牌、按钮交互和状态样式在 `frontend/src/style.css` 维护，启动动效在 `desktop/startup/startup.css` 维护。
+
+设计参考包括桌面导航分组、颜色分层与短时动效。[WPF UI](https://github.com/lepoco/wpfui) · [Radix Colors](https://github.com/radix-ui/colors) · [Magic UI](https://github.com/magicuidesign/magicui) · [React Bits](https://github.com/DavidHDev/react-bits)
+
 ## 演示照片
-
-1.1 版大厅横幅位于 `frontend/public/photos/campus-hero.webp`，使用内置 ImageGen 生成。
-
-> Create only a wide landscape photo banner for a Chinese university campus lost-and-found desktop app. A real editorial photograph of a contemporary Chinese university library building seen from its sheltered pedestrian arcade, a clear vanishing point slightly right of center, geometric concrete columns and modern glass, pale golden gingko foliage illuminated by a clear late-afternoon sky, slate indigo shade in the arcade. Quiet welcoming campus, no single foreground person, silhouettes very small if any. Tactile architecture, realistic daylight, warm cream against soft violet-blue, refined restrained film color grading. The image fills a very wide horizontal frame, with the useful central scene contained in the middle vertical half for cropping. Edge to edge image, no readable signs, no logos, no overlay, no text, no border, no collage.
 
 演示照片位于 `frontend/public/photos/`，通过内置 ImageGen 生成拼图，再逐格导出用于物品卡片。
 

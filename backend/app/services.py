@@ -21,8 +21,15 @@ CLAIM_ROW = (
     .join(User, User.id == Claim.applicant_id)
     .outerjoin(Media, Media.claim_id == Claim.id)
 )
-CLAIM_LABELS = {"pending": "待审核", "approved": "待交接", "rejected": "已驳回",
+CLAIM_LABELS = {"pending": "待审核", "approved": "待交接", "handed_over": "待确认收回", "rejected": "已驳回",
                 "cancelled": "已取消", "completed": "已完成"}
+CLAIM_TRANSITIONS = {
+    "approve": ("pending", "open", "approved"),
+    "reject": ("pending", "open", "rejected"),
+    "cancel": ("pending", "open", "cancelled"),
+    "handover": ("approved", "handover", "handed_over"),
+    "complete": ("handed_over", "handover", "completed"),
+}
 MAX_UPLOAD = 3 * 1024 * 1024
 
 
@@ -118,17 +125,21 @@ def withdraw(db, item, user):
 
 
 def update_claim(db, claim_id, actor, action, note):
-    item_id = db.scalar(select(Claim.item_id).where(Claim.id == claim_id))
+    applicant_action = action in ("cancel", "complete")
+    lookup = select(Claim.item_id).where(Claim.id == claim_id)
+    if applicant_action:
+        lookup = lookup.where(Claim.applicant_id == actor.id)
+    item_id = db.scalar(lookup)
     if item_id is None:
+        if action == "complete":
+            raise HTTPException(403, "仅认领申请人可以确认收回")
         raise HTTPException(404, "找不到该认领申请")
     item = locked_item(db, item_id)
     claim = db.scalar(select(Claim).where(Claim.id == claim_id).with_for_update())
-    if action == "cancel" and claim.applicant_id != actor.id:
-        raise HTTPException(404, "找不到该认领申请")
-    if action != "cancel" and claim.applicant_id == actor.id:
+    if not applicant_action and claim.applicant_id == actor.id:
         raise HTTPException(403, "不能处理自己的认领申请")
-    expected = ("approved", "handover") if action == "complete" else ("pending", "open")
-    if (claim.status, item.status) != expected:
+    claim_status, item_status, next_status = CLAIM_TRANSITIONS[action]
+    if (claim.status, item.status) != (claim_status, item_status):
         raise HTTPException(409, "状态已变化，请刷新页面后再处理")
     if action == "approve":
         item.status = "handover"
@@ -141,15 +152,14 @@ def update_claim(db, claim_id, actor, action, note):
             notify_claim(db, item, other, closing)
     if action == "complete":
         item.status = "returned"
-    status = {"approve": "approved", "reject": "rejected", "cancel": "cancelled", "complete": "completed"}[action]
-    record_claim(db, claim, actor, status, note)
+    record_claim(db, claim, actor, next_status, note)
     notify_claim(db, item, claim, note)
-    if action in ("approve", "complete") and item.owner_id != claim.applicant_id:
-        label = CLAIM_LABELS[status]
-        notify(db, item.owner_id, f"owner-claim:{claim.id}:{status}", f"招领进度 · {label}",
+    if action in ("approve", "handover", "complete") and item.owner_id != claim.applicant_id:
+        label = CLAIM_LABELS[next_status]
+        notify(db, item.owner_id, f"owner-claim:{claim.id}:{next_status}", f"招领进度 · {label}",
                f"您发布的「{item.title}」{label}。", item.id)
     db.commit()
-    return {"status": status}
+    return {"status": next_status}
 
 
 def apply_item_fields(db, item, payload):

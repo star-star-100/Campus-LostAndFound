@@ -121,13 +121,41 @@ class CampusWorkflow(unittest.TestCase):
         approved, rejected = (one, two) if results[0].status_code == 200 else (two, one)
         claim_url = f"/api/claims/{approved['id']}"
         self.assertEqual(staff.get(f"/api/claims/{rejected['id']}").json()["status"], "rejected")
-        self.assertEqual(self.guest.get(f"/api/items/{item['id']}").json()["status"], "handover")
-        self.assertEqual(staff.post(claim_url + "/complete", json={"note": "图书馆服务台交接"}).status_code, 200)
-        self.assertEqual(staff.post(claim_url + "/complete", json={}).status_code, 409)
-        self.assertEqual(self.guest.get(f"/api/items/{item['id']}").json()["status"], "returned")
-        self.assertEqual([event["status"] for event in staff.get(claim_url).json()["history"]],
-                         ["pending", "approved", "completed"])
+        item_url = f"/api/items/{item['id']}"
         winner = student if approved == one else other
+        competitor = other if approved == one else student
+        self.assertEqual(self.guest.get(item_url).json()["status"], "handover")
+        self.assertEqual(winner.post(claim_url + "/complete").status_code, 409)
+        self.assertEqual(winner.post(claim_url + "/handover", json={}).status_code, 403)
+        for unauthorized in (staff, admin, owner, competitor):
+            self.assertEqual(unauthorized.post(claim_url + "/complete").status_code, 403)
+
+        handover = staff.post(claim_url + "/handover", json={"note": "图书馆服务台交还"})
+        self.assertEqual(handover.status_code, 200, handover.text)
+        self.assertEqual(handover.json()["status"], "handed_over")
+        self.assertEqual(staff.post(claim_url + "/handover", json={}).status_code, 409)
+        self.assertEqual(staff.post(claim_url + "/complete").status_code, 403)
+        self.assertEqual(self.guest.get(item_url).json()["status"], "handover")
+        waiting = staff.get("/api/admin/claims", params={"status": "handed_over"}).json()
+        self.assertTrue(any(row["id"] == approved["id"] for row in waiting))
+        waiting_notices = [row for row in winner.get("/api/notifications").json()["results"]
+                           if row["claim_id"] == approved["id"] and "待确认收回" in row["title"]]
+        self.assertEqual(len(waiting_notices), 1)
+
+        second_client = TestClient(self.app)
+        self.addCleanup(second_client.close)
+        second_client.cookies.update(winner.cookies)
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first = pool.submit(winner.post, claim_url + "/complete")
+            second = pool.submit(second_client.post, claim_url + "/complete")
+            result = [first.result(), second.result()]
+        self.assertEqual(sorted(reply.status_code for reply in result), [200, 409])
+        self.assertEqual(self.guest.get(item_url).json()["status"], "returned")
+        review = staff.get(claim_url).json()
+        self.assertEqual([event["status"] for event in review["history"]],
+                         ["pending", "approved", "handed_over", "completed"])
+        self.assertEqual(review["history"][-2]["actor"], staff.get("/api/auth/me").json()["name"])
+        self.assertEqual(review["history"][-1]["actor"], winner.get("/api/auth/me").json()["name"])
         notice = next(row for row in winner.get("/api/notifications").json()["results"]
                       if row["claim_id"] == approved["id"] and "已完成" in row["title"])
         self.assertEqual(winner.patch(f"/api/notifications/{notice['id']}/read").status_code, 204)

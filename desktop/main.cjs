@@ -29,7 +29,7 @@ function lockWindow(window) {
 async function showSplash() {
   splash = new BrowserWindow({
     title, icon, width: 478, height: 332, center: true, frame: false, resizable: false,
-    fullscreenable: false, show: false, backgroundColor: '#201b37',
+    fullscreenable: false, show: false, backgroundColor: '#222b34',
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, partition: 'campus-startup' },
   })
   lockWindow(splash)
@@ -89,7 +89,7 @@ async function createWindow(origin, key) {
   win = new BrowserWindow({
     title, icon,
     width: 1390, height: 910, minWidth: 420, minHeight: 530,
-    show: false, backgroundColor: '#f7f6fa',
+    show: false, backgroundColor: '#f8f8f6',
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
   })
   lockWindow(win)

@@ -1,8 +1,8 @@
 :root {
   color-scheme: dark;
-  color: #f6f1ff;
+  color: #f4f7f9;
   font-family: "Microsoft YaHei UI", "PingFang SC", system-ui, sans-serif;
-  background: #201b37;
+  background: #222b34;
 }
 
 * { box-sizing: border-box; }
@@ -15,8 +15,8 @@ body { margin: 0; }
   align-content: center;
   overflow: hidden;
   background:
-    radial-gradient(ellipse at 51% 30%, #493b73 0%, transparent 59%),
-    linear-gradient(128deg, #262039, #1b192c);
+    radial-gradient(ellipse at 51% 30%, #405261 0%, transparent 62%),
+    linear-gradient(128deg, #2d3943, #202831);
   -webkit-app-region: drag;
 }
 
@@ -25,7 +25,7 @@ body { margin: 0; }
   position: absolute;
   width: 150px;
   aspect-ratio: 1;
-  border: 1px solid #bdb1f943;
+  border: 1px solid #b0c5d342;
   border-radius: 50%;
   animation: expand 780ms cubic-bezier(.23, 1, .32, 1) both;
 }
@@ -38,40 +38,39 @@ body { margin: 0; }
   width: 70px;
   aspect-ratio: 1;
   border-radius: 21px;
-  background: linear-gradient(145deg, #e0d7ff, #b4a1f4);
-  box-shadow: 0 12px 30px #13102499, inset 0 1px 0 #ffffff9c;
+  background: linear-gradient(145deg, #f5f8fa, #cedce5);
+  box-shadow: 0 12px 28px #10182099, inset 0 1px 0 #ffffffb0;
   animation: settle 680ms cubic-bezier(.18, .82, .3, 1.18) both;
 }
-.pin {
+.target {
+  position: relative;
   width: 29px;
   aspect-ratio: 1;
-  rotate: -45deg;
-  border: 2.5px solid #34265c;
-  border-radius: 50% 50% 50% 11%;
-}
-.pin::after {
-  content: "";
-  display: block;
-  width: 10px;
-  height: 10px;
-  margin: 7px;
-  border: 2px solid #34265c;
+  border: 2px solid #304c62;
   border-radius: 50%;
 }
-.node { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #f1c989; animation: appear 430ms 440ms both; }
-.node-a { top: 29px; right: 24px; box-shadow: 0 0 0 4px #f1c98924; }
-.node-b { bottom: 22px; left: 19px; width: 4px; height: 4px; background: #a998ef; }
+.target::after, .target::before {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 2px solid #304c62;
+  border-radius: 50%;
+}
+.target::before { border: 0; inset: 11px; background: #304c62; }
+.node { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #bdcfde; animation: appear 430ms 440ms both; }
+.node-a { top: 29px; right: 24px; box-shadow: 0 0 0 4px #bdcfde24; }
+.node-b { bottom: 22px; left: 19px; width: 4px; height: 4px; background: #87a7bf; }
 .identity { z-index: 1; text-align: center; animation: rise 510ms 235ms both; }
 h1 { margin: 5px 0 4px; font-size: 34px; font-weight: 750; letter-spacing: .12em; line-height: 1.15; }
-.identity p { margin: 0; color: #d8d1eb; font-size: 13px; letter-spacing: .14em; }
+.identity p { margin: 0; color: #d1dce4; font-size: 13px; letter-spacing: .14em; }
 footer { align-self: end; text-align: center; animation: appear 380ms 510ms both; }
-footer p { margin: 8px 0 0; color: #c2b8df; font-size: 11px; letter-spacing: .05em; }
-.rail { width: 132px; margin: auto; height: 3px; overflow: hidden; border-radius: 4px; background: #52466b; }
+footer p { margin: 8px 0 0; color: #c2d0dc; font-size: 11px; letter-spacing: .05em; }
+.rail { width: 132px; margin: auto; height: 3px; overflow: hidden; border-radius: 4px; background: #4a5b69; }
 .rail div {
   width: 48px;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg,#947ee0,#e7defd);
+  background: linear-gradient(90deg,#94aabd,#eff6fb);
   animation: travel 1300ms ease-in-out infinite;
 }
 
@@ -83,5 +82,5 @@ footer p { margin: 8px 0 0; color: #c2b8df; font-size: 11px; letter-spacing: .05
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; }
-  .rail div { width: 100%; background: #a996e9; }
+  .rail div { width: 100%; background: #b5c6d5; }
 }

@@ -33,7 +33,7 @@ onMounted(() => shell.value?.showModal())
         <ol>
           <li><strong>发布</strong><p>填写物品信息、发生地点和时间，可添加一张照片。</p></li>
           <li><strong>申请认领</strong><p>在拾获物品详情页提交申请，填写可供核对的特征或上传证明。</p></li>
-          <li><strong>等待审核和交接</strong><p>工作人员核对信息后处理申请。可在「我的认领」和「消息通知」查看进度。</p></li>
+          <li><strong>审核、交还与收回确认</strong><p>工作人员审核并登记现场交还。收到后，在「我的认领」选择「我已收到物品」完成结案。</p></li>
         </ol>
         <button type="button" class="button primary" @click="close">返回</button>
       </div>

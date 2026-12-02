@@ -61,7 +61,8 @@ class Item(Base):
 class Claim(Base):
     __tablename__ = "claims"
     __table_args__ = (
-        CheckConstraint("status IN ('pending', 'approved', 'rejected', 'cancelled', 'completed')", name="ck_claim_status"),
+        CheckConstraint("status IN ('pending', 'approved', 'handed_over', 'rejected', 'cancelled', 'completed')",
+                        name="ck_claim_status_v2"),
         Index("ix_claims_item_status", "item_id", "status"),
     )
     id: Mapped[int] = mapped_column(primary_key=True)

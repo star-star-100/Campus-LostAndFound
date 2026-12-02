@@ -18,12 +18,22 @@ const busy = ref(false)
 const action = ref('')
 const note = ref('')
 const request = new AbortController()
-const labels = { approve: '通过审核', reject: '驳回申请', complete: '确认交接', cancel: '取消申请' }
+const labels = {
+  approve: '通过审核', reject: '驳回申请', handover: '登记已交还',
+  complete: '我已收到物品', cancel: '取消申请',
+}
+const actionHelp = {
+  approve: '通过后，该物品的其他待审核申请会关闭。',
+  handover: '请完成现场交还后再登记。接下来由失主确认收回。',
+  complete: '请核对已经收到这件物品。确认后，这条认领会结案，物品状态更新为已归还。',
+  cancel: '取消后，这条申请会结束。',
+}
+const acceptsNote = computed(() => ['approve', 'reject', 'handover'].includes(action.value))
 const actions = computed(() => {
   if (!detail.value) return []
-  if (detail.value.owned) return detail.value.status === 'pending' ? ['cancel'] : []
+  if (detail.value.owned) return { pending: ['cancel'], handed_over: ['complete'] }[detail.value.status] || []
   if (!canReview.value) return []
-  return { pending: ['reject', 'approve'], approved: ['complete'] }[detail.value.status] || []
+  return { pending: ['reject', 'approve'], approved: ['handover'] }[detail.value.status] || []
 })
 
 async function load() {
@@ -43,6 +53,7 @@ onMounted(() => { if (!applying) load() })
 onUnmounted(() => request.abort())
 
 async function submit() {
+  if (busy.value) return
   busy.value = true
   error.value = ''
   try {
@@ -54,7 +65,8 @@ async function submit() {
       refresh('已提交认领申请')
       show('claim', { id: claim.id })
     } else {
-      await api(`/claims/${detail.value.id}/${action.value}`, { method: 'POST', body: { note: note.value } })
+      const body = acceptsNote.value ? { note: note.value } : undefined
+      await api(`/claims/${detail.value.id}/${action.value}`, { method: 'POST', body })
       refresh('认领状态已更新')
       action.value = ''
       note.value = ''
@@ -93,17 +105,17 @@ async function submit() {
       </li></ol>
     </div>
     <form v-if="action" class="form-stack confirm-box" @submit.prevent="submit">
-      <div v-if="action === 'approve' || action === 'complete' || action === 'cancel'" class="info-box">
-        <Info :size="18" /><span>{{ { approve: '通过后，该物品的其他待审核申请会关闭。', complete: '请在完成线下核验和实际交接后确认。', cancel: '取消后，这条申请会结束。' }[action] }}</span>
+      <div v-if="actionHelp[action]" class="info-box">
+        <Info :size="18" /><span>{{ actionHelp[action] }}</span>
       </div>
-      <label v-if="action !== 'cancel'">处理备注<textarea v-model.trim="note" rows="3" maxlength="300" :required="action === 'reject'"
+      <label v-if="acceptsNote">处理备注<textarea v-model.trim="note" rows="3" maxlength="300" :required="action === 'reject'"
         :placeholder="action === 'reject' ? '请说明驳回原因' : '可记录交接地点等信息'"></textarea></label>
       <div class="form-actions"><button class="button secondary" type="button" @click="action = ''; note = ''">返回</button>
         <button class="button" :class="['cancel', 'reject'].includes(action) ? 'danger' : 'primary'" type="submit" :disabled="busy">{{ labels[action] }}</button></div>
     </form>
     <div v-else-if="actions.length" class="form-actions">
       <button v-for="choice in actions" :key="choice" class="button" :class="['cancel', 'reject'].includes(choice) ? 'secondary' : 'primary'" type="button" @click="action = choice">
-        <component :is="['cancel', 'reject'].includes(choice) ? X : choice === 'complete' ? PackageCheck : Check" :size="16" />{{ labels[choice] }}
+        <component :is="['cancel', 'reject'].includes(choice) ? X : ['handover', 'complete'].includes(choice) ? PackageCheck : Check" :size="16" />{{ labels[choice] }}
       </button>
     </div>
   </div>

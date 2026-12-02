@@ -21,6 +21,7 @@ const tabs = computed(() => [
 const metrics = [
   { label: '待审核', key: 'pending', tone: 'pending' },
   { label: '待交接', key: 'approved', tone: 'approved' },
+  { label: '待确认收回', key: 'handed_over', tone: 'handed_over' },
   { label: '已完成', key: 'completed', tone: 'completed' },
 ]
 const countMax = computed(() => Math.max(1, ...(data.value?.categories || []).map(category => category.count)))
@@ -61,7 +62,7 @@ async function switchUser(account) {
 
 <template>
   <section class="subpage">
-    <div class="section-heading"><div><h1>工作人员工作台</h1><p>查看业务进度，审核认领并记录线下交接。</p></div>
+    <div class="section-heading"><div><h1>工作人员工作台</h1><p>审核认领、登记交还并查看失主确认进度。</p></div>
       <button type="button" class="button secondary" aria-label="刷新工作台" @click="retry++"><RefreshCw :size="17" />刷新</button>
     </div>
     <div class="segmented management-tabs" aria-label="工作台模块">

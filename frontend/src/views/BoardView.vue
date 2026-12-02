@@ -1,7 +1,7 @@
 <script setup>
 import { computed, reactive, ref, watch } from 'vue'
 import { ArrowDownWideNarrow, ArrowUpRight, CalendarDays, CheckCheck, ChevronDown, ChevronLeft,
-  ChevronRight, CircleAlert, LayoutGrid, List, ListFilter, MapPin, PackageCheck, PackageOpen, Plus, Search, X } from '@lucide/vue'
+  ChevronRight, CircleAlert, LayoutGrid, List, ListFilter, LocateFixed, MapPin, PackageCheck, PackageOpen, Plus, Search, X } from '@lucide/vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
 import { useCampus } from '../campus'
@@ -24,8 +24,8 @@ const query = computed(() => typeof route.query.q === 'string' ? route.query.q :
 const hero = computed(() => route.name === 'board' && !query.value)
 const statsCards = [
   { key: 'lost', label: '正在寻找', icon: Search, tone: 'amber' },
-  { key: 'found', label: '等待认领', icon: PackageOpen, tone: 'green' },
-  { key: 'returned', label: '已成功归还', icon: CheckCheck, tone: 'blue' },
+  { key: 'found', label: '等待认领', icon: PackageOpen, tone: 'blue' },
+  { key: 'returned', label: '已成功归还', icon: CheckCheck, tone: 'green' },
 ]
 
 function setFilter(name, value) {
@@ -94,10 +94,17 @@ function retry() {
         <button class="button hero-secondary" type="button" @click="publish('found')"><PackageCheck :size="17" />登记拾获</button>
       </div>
     </div>
-    <div class="hero-photo" aria-hidden="true"></div>
+    <div class="locator" aria-hidden="true">
+      <div class="locator-diagram">
+        <span class="locator-axis horizontal"></span><span class="locator-axis vertical"></span>
+        <span class="locator-ring outer"></span><span class="locator-ring inner"></span>
+        <span class="locator-point"></span>
+        <span class="locator-mark"><LocateFixed :size="38" :stroke-width="1.6" /></span>
+      </div>
+    </div>
   </section>
 
-  <section v-if="hero" class="summary-grid" aria-label="物品统计">
+  <section v-if="hero" class="summary-grid home-summary" aria-label="物品统计">
     <div v-for="stat in statsCards" :key="stat.key" class="summary-tile">
       <span class="summary-icon" :class="stat.tone"><component :is="stat.icon" :size="22" :stroke-width="1.75" /></span>
       <div><strong>{{ stats?.[stat.key] ?? '—' }}</strong><span>{{ stat.label }}</span></div>

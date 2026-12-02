@@ -32,9 +32,24 @@ def connect(settings: Settings) -> Engine:
 def migrate(engine: Engine, directory: Path = BACKEND_DIR / "migrations"):
     config = Config()
     config.set_main_option("script_location", str(directory).replace("%", "%%"))
-    with engine.begin() as connection:
+    with engine.connect() as connection:
+        sqlite = connection.dialect.name == "sqlite"
         config.attributes["connection"] = connection
-        command.upgrade(config, "head")
+        if sqlite:
+            # A batch migration can replace a table referenced by other tables.
+            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            connection.commit()
+        try:
+            with connection.begin():
+                if sqlite:
+                    connection.exec_driver_sql("BEGIN IMMEDIATE")
+                command.upgrade(config, "head")
+                if sqlite and connection.exec_driver_sql("PRAGMA foreign_key_check").first():
+                    raise RuntimeError("SQLite migration violated a foreign-key constraint")
+        finally:
+            if sqlite:
+                connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+                connection.commit()
 
 
 def get_db(request: Request):

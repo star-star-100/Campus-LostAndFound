@@ -5,7 +5,7 @@ from sqlalchemy import func, or_, select
 
 from .board import Photo, parse_form
 from .models import Category, Claim, ClaimEvent, Item, Match, Media, Notification, User
-from .schemas import ClaimInput, Review
+from .schemas import ClaimInput, ClaimStatus, Review
 from .security import Db, Member, Staff, now, utc
 from .services import (CLAIM_ROW, ITEM_ROW, claim_access, claim_output, item_output, item_stats,
                        locked_item, notify, read_photo, record_claim, update_claim)
@@ -23,7 +23,7 @@ def apply(db: Db, user: Member, data: Annotated[str, Form()], photo: Photo = Non
     if item.owner_id == user.id:
         raise HTTPException(409, "不能认领自己发布的物品")
     if db.scalar(select(Claim.id).where(Claim.item_id == item.id, Claim.applicant_id == user.id,
-                                       Claim.status.in_(("pending", "approved"))).limit(1)):
+                                       Claim.status.in_(("pending", "approved", "handed_over"))).limit(1)):
         raise HTTPException(409, "您已提交过在处理中的认领")
     claim = Claim(item_id=item.id, applicant_id=user.id, description=payload.description, created_at=now())
     db.add(claim)
@@ -46,7 +46,7 @@ def my_claims(db: Db, user: Member):
 
 
 @router.get("/admin/claims")
-def review_queue(db: Db, user: Staff, status: Literal["pending", "approved", "completed", "rejected", "cancelled"] | None = None):
+def review_queue(db: Db, user: Staff, status: ClaimStatus | None = None):
     query = CLAIM_ROW.where(Claim.status == status) if status else CLAIM_ROW
     return [claim_output(row) for row in db.execute(query.order_by(Claim.id.desc()).limit(200))]
 
@@ -76,8 +76,13 @@ def cancel(claim_id: int, db: Db, user: Member):
     return update_claim(db, claim_id, user, "cancel", "")
 
 
+@router.post("/claims/{claim_id}/complete")
+def confirm_receipt(claim_id: int, db: Db, user: Member):
+    return update_claim(db, claim_id, user, "complete", "")
+
+
 @router.post("/claims/{claim_id}/{action}")
-def review(claim_id: int, action: Literal["approve", "reject", "complete"], payload: Review, db: Db, user: Staff):
+def review(claim_id: int, action: Literal["approve", "reject", "handover"], payload: Review, db: Db, user: Staff):
     return update_claim(db, claim_id, user, action, payload.note)
 
 

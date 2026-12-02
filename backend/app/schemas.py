@@ -7,6 +7,7 @@ Username = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True
 Password = Annotated[str, StringConstraints(min_length=8, max_length=128)]
 DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=40)]
 Kind = Literal["lost", "found"]
+ClaimStatus = Literal["pending", "approved", "handed_over", "completed", "rejected", "cancelled"]
 
 
 class Payload(BaseModel):
