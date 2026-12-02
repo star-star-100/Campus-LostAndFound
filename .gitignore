@@ -155,3 +155,30 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Python backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+# Desktop build output
+release/
+*.exe
+*.dmg
+# Private data and backups
+/storage/**
+!/storage/README.md
+/database/backup/
+*.pem
+*.key
+*.pfx
+*.sql.gz
+*.dump
+# Editor / OS
+.DS_Store
+Thumbs.db
+.idea/

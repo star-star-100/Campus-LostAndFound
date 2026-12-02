@@ -1,0 +1,16 @@
+appId: com.campus.lostandfound
+productName: Campus Lost And Found
+asar: true
+directories:
+  output: release
+files:
+  - main.cjs
+  - package.json
+extraResources:
+  - from: ../frontend/dist
+    to: frontend
+win:
+  target: nsis
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
