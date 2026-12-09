@@ -1,0 +1,271 @@
+@font-face {
+  font-family: Campus Rounded;
+  src: url("campus-rounded.woff") format("woff");
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  font: 15px/1.5 "Segoe UI", "Microsoft YaHei UI", sans-serif;
+  color: #183548;
+  background: #fff;
+  --blue: #1d6a93;
+  --blue-hover: #175979;
+  --blue-focus: #3881ab;
+  --outline: #cddde6;
+  --window-bar: 42px;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: wait; }
+button:focus-visible { outline: 2px solid var(--blue-focus); outline-offset: 4px; }
+[hidden] { display: none !important; }
+
+.window-drag {
+  position: fixed;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: var(--window-bar);
+  app-region: drag;
+}
+
+.cover {
+  position: relative;
+  min-height: 100vh;
+  background: #28799f url("clouds.webp") center 46% / cover no-repeat;
+}
+
+.cover-action {
+  position: absolute;
+  bottom: clamp(48px, 12vh, 96px);
+  left: 50%;
+  translate: -50%;
+  text-align: center;
+}
+
+.cover-button {
+  width: 176px;
+  min-height: 57px;
+  border: 1px solid rgb(250 254 255 / .49);
+  border-radius: 100px;
+  background: linear-gradient(160deg, rgb(248 253 255 / .045), rgb(213 237 250 / .012));
+  backdrop-filter: blur(.75px);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / .46),
+    inset 0 -1px 1px rgb(211 237 253 / .24),
+    0 5px 14px rgb(22 66 97 / .12);
+  color: #39749d;
+  text-shadow: 0 1px 1px rgb(255 255 255 / .88), 0 0 5px rgb(246 252 255 / .64);
+  font: 500 22px/1 Campus Rounded, "Microsoft YaHei UI", sans-serif;
+  letter-spacing: .13em;
+  text-indent: .13em;
+  transition: transform 160ms ease, backdrop-filter 160ms ease, box-shadow 160ms ease;
+}
+
+.cover-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  backdrop-filter: blur(1px) brightness(1.03);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / .59),
+    inset 0 -1px 1px rgb(211 237 253 / .33),
+    0 7px 17px rgb(22 66 97 / .16);
+}
+
+.cover-button:active:not(:disabled) { transform: translateY(1px); }
+.cover-button:focus-visible { outline-color: white; }
+.cover-button:disabled { opacity: .86; }
+
+.cover-message {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  translate: -50%;
+  margin: 0;
+  padding: 3px 10px;
+  width: max-content;
+  max-width: calc(100vw - 36px);
+  border-radius: 12px;
+  background: rgb(19 56 77 / .89);
+  color: #fff;
+  font-size: 13px;
+}
+
+.cover-message.is-success {
+  padding: 1px 0;
+  background: transparent;
+  color: #42799e;
+  text-shadow: 0 0 3px rgb(247 252 255 / .94), 0 1px 5px rgb(255 255 255 / .75);
+}
+
+.form-screen {
+  display: grid;
+  justify-items: center;
+  align-items: safe center;
+  min-height: 100vh;
+  padding: 102px 24px 54px;
+}
+
+.back {
+  position: absolute;
+  top: calc(var(--window-bar) + 12px);
+  left: clamp(16px, 4.2vw, 44px);
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  color: #3a647c;
+  background: transparent;
+}
+
+.back span { font-size: 21px; line-height: 1; }
+.back:hover:not(:disabled) { background: #eef6fa; color: #1b5777; }
+.content { width: min(100%, 344px); text-align: center; }
+
+h1 {
+  margin: 0 0 30px;
+  font: 500 32px/1.25 Campus Rounded, "Microsoft YaHei UI", sans-serif;
+  letter-spacing: .03em;
+}
+
+form { display: grid; text-align: left; }
+form > label { margin: 0 0 7px 1px; color: #264b60; font-weight: 600; }
+form > label:not(:first-child) { margin-top: 17px; }
+form > .avatar-field + label { margin-top: 0; }
+
+input:not([type="file"]) {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border: 1px solid var(--outline);
+  border-radius: 12px;
+  outline: none;
+  background: #fbfdfe;
+  color: #183548;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+input::placeholder { color: #5d7382; }
+input:not([type="file"]):focus { border-color: var(--blue-focus); box-shadow: 0 0 0 3px #e0edf6; }
+.password { position: relative; }
+.password input { padding-right: 65px; }
+.password-toggle {
+  position: absolute;
+  inset: 3px 4px 3px auto;
+  min-width: 51px;
+  border: 0;
+  border-radius: 8px;
+  color: #295d79;
+  background: transparent;
+  font-size: 13px;
+}
+
+.password-toggle:hover { background: #eaf3f8; }
+.password-toggle:focus-visible { outline-offset: -2px; }
+.form-error { margin: 12px 0 0; color: #a52f3b; font-size: 13px; }
+
+.primary {
+  margin-top: 24px;
+  min-height: 51px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--blue);
+  box-shadow: 0 5px 13px rgb(29 106 147 / .14);
+  color: #fff;
+  font: 500 17px/1 Campus Rounded, "Microsoft YaHei UI", sans-serif;
+  letter-spacing: .06em;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.primary:hover:not(:disabled) { background: var(--blue-hover); }
+.primary:active:not(:disabled) { transform: translateY(1px); }
+.primary:disabled { background: #5a86a0; }
+
+.text-button {
+  margin-top: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--blue);
+  font-size: 14px;
+}
+
+.text-button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 4px; }
+.avatar-field { margin: -9px 0 21px; text-align: center; }
+.avatar-picker {
+  display: inline-grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 0 8px 3px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: #365e77;
+  font-size: 13px;
+}
+
+.avatar-circle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 82px;
+  aspect-ratio: 1;
+  border: 1px solid #d3e7f1;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #eff8fc, #dbeef8);
+  color: #4684a7;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.avatar-picker:hover .avatar-circle { border-color: #83b3cf; box-shadow: 0 0 0 4px #edf6fb; }
+.avatar-circle img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.avatar-person { position: relative; width: 27px; height: 30px; }
+.avatar-person::before, .avatar-person::after { content: ""; position: absolute; border: 1.7px solid currentColor; }
+.avatar-person::before { top: 1px; left: 7px; width: 13px; height: 13px; border-radius: 50%; }
+.avatar-person::after { bottom: 1px; left: 0; width: 27px; height: 12px; border-radius: 14px 14px 6px 6px; }
+
+.avatar-plus {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  aspect-ratio: 1;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--blue);
+  color: #fff;
+  font: 19px/1 "Segoe UI", sans-serif;
+}
+
+body.leaving main { opacity: 0; transition: opacity 185ms ease-in; }
+.form-screen .content { animation: enter 230ms cubic-bezier(.22, .65, .35, 1) both; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 230ms; }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-height: 610px) {
+  .form-screen { padding-top: 89px; padding-bottom: 27px; }
+  h1 { margin-bottom: 22px; }
+  .avatar-circle { width: 66px; }
+  .avatar-field { margin-bottom: 13px; }
+  .primary { margin-top: 19px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, ::view-transition-old(root), ::view-transition-new(root) {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

@@ -1,13 +1,9 @@
-fastapi>=0.115
-uvicorn[standard]>=0.30
-sqlalchemy>=2.0.30
-# [rsa] 附带 cryptography：MySQL 8 默认 caching_sha2_password 认证需要它
-PyMySQL[rsa]>=1.2
-alembic>=1.13
-pydantic>=2.7
-pydantic-settings>=2.3
-python-multipart>=0.0.9
-PyJWT>=2.8
-bcrypt>=4.1
-email-validator>=2.1
-APScheduler>=3.10
+fastapi>=0.121,<1
+uvicorn>=0.38,<1
+websockets>=16,<17
+SQLAlchemy>=2.0.44,<3
+alembic>=1.17,<2
+PyMySQL[rsa]>=1.1,<2
+python-dotenv>=1.2,<2
+python-multipart>=0.0.22,<1
+Pillow>=12,<13

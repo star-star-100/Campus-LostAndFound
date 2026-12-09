@@ -1,0 +1,76 @@
+name: Application checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - run: npm test --workspace frontend
+      - run: npm run build:web
+
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [sqlite, mysql]
+    services:
+      mysql:
+        image: ${{ matrix.database == 'mysql' && 'mysql:8.0' || '' }}
+        env:
+          MYSQL_DATABASE: campus_checks
+          MYSQL_USER: campus_checks
+          MYSQL_PASSWORD: campus_checks_local
+          MYSQL_ROOT_PASSWORD: campus_root_local
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: backend/requirements-lock.txt
+      - run: python -m pip install -r requirements-dev.txt -c requirements-lock.txt
+      - name: Prepare the separate MySQL experiment database
+        if: matrix.database == 'mysql'
+        env:
+          MYSQL_TEST_CONTAINER: ${{ job.services.mysql.id }}
+          CAMPUS_DATABASE_URL: ${{ format('mysql+pymysql://campus_checks:campus_checks_local@127.0.0.1:{0}/campus_lab_checks?charset=utf8mb4', job.services.mysql.ports[3306]) }}
+        run: |
+          docker exec -e MYSQL_PWD=campus_root_local "$MYSQL_TEST_CONTAINER" mysql --user=root -e "
+            SET GLOBAL log_bin_trust_function_creators = 1;
+            CREATE DATABASE campus_lab_checks CHARACTER SET utf8mb4;
+            GRANT ALL PRIVILEGES ON campus_lab_checks.* TO 'campus_checks'@'%';
+          "
+          python manage.py
+          docker exec -e MYSQL_PWD=campus_root_local "$MYSQL_TEST_CONTAINER" mysql --user=root campus_lab_checks -e "
+            INSERT INTO system_settings VALUES ('lab.sandbox', 1);
+          "
+      - run: python -m unittest discover -s tests -v
+        env:
+          CAMPUS_TEST_MYSQL_URL: ${{ matrix.database == 'mysql' && format('mysql+pymysql://campus_checks:campus_checks_local@127.0.0.1:{0}/campus_checks?charset=utf8mb4', job.services.mysql.ports[3306]) || '' }}
+          CAMPUS_TEST_MYSQL_LAB_URL: ${{ matrix.database == 'mysql' && format('mysql+pymysql://campus_checks:campus_checks_local@127.0.0.1:{0}/campus_lab_checks?charset=utf8mb4', job.services.mysql.ports[3306]) || '' }}

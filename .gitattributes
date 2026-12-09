@@ -1,9 +1,10 @@
-# 统一换行符，避免 Windows/Linux 协作时整文件 diff
 * text=auto eol=lf
 
-*.png binary
-*.jpg binary
-*.jpeg binary
-*.ico binary
-*.woff binary
-*.woff2 binary
+# The published Windows renderer is stored with its original bytes.
+desktop/renderer/** -text !eol
+desktop/renderer/assets/index-*.js linguist-generated=true
+desktop/renderer/assets/index-*.css linguist-generated=true
+desktop/renderer/assets/*View-*.js linguist-generated=true
+desktop/renderer/assets/*Panel-*.js linguist-generated=true
+desktop/renderer/assets/DashboardTrend-*.js linguist-generated=true
+desktop/renderer/assets/hall-cobe.js linguist-vendored=true

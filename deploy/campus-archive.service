@@ -1,0 +1,9 @@
+[Unit]
+Description=Mark expired campus lost-and-found items for staff review
+After=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/Campus-LostAndFound
+EnvironmentFile=/etc/campus/archive.env
+ExecStart=/usr/bin/docker compose --env-file deploy/.env -f deploy/docker-compose.yml run --rm --no-deps api python manage.py --archive ${CAMPUS_RETENTION_DAYS}

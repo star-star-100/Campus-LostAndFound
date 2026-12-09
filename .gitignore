@@ -81,6 +81,7 @@ out
 # Nuxt.js build / generate output
 .nuxt
 dist
+dist-web
 .output
 
 # NitroJS
@@ -169,6 +170,14 @@ venv/
 release/
 *.exe
 *.dmg
+# Local working files
+/awesome-design-md/
+/output/
+/tmp/
+*.ico.bak
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
 # Private data and backups
 /storage/**
 !/storage/README.md
@@ -182,7 +191,3 @@ release/
 .DS_Store
 Thumbs.db
 .idea/
-
-# Local temp dirs
-.tmp/
-tmpwork/

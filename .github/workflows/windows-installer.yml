@@ -1,0 +1,29 @@
+name: Windows installer smoke test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: npm.cmd ci
+      - run: python -m venv backend/.venv
+      - run: backend/.venv/Scripts/python.exe -m pip install -r backend/requirements-dev.txt -c backend/requirements-lock.txt
+      - run: npm.cmd run build:desktop
+      - name: Install, launch and uninstall
+        run: |
+          $installer = Get-ChildItem -LiteralPath desktop/release -Filter 'LostAndFound-Setup-*.exe' -File |
+            Where-Object { $_.Name -notlike '*.__uninstaller.exe' } | Select-Object -First 1
+          ./scripts/verify-windows-installer.ps1 -Installer $installer.FullName

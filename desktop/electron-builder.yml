@@ -1,42 +1,37 @@
-appId: com.campus.lostfound
-productName: CampusLostAndFound
-copyright: Copyright © 2026
-
+appId: com.campus.lostandfound
+productName: 拾物
+extraMetadata:
+  productName: 拾物
+  description: 拾物桌面客户端
+artifactName: LostAndFound-Setup-${version}.${ext}
+asar: true
 directories:
   output: release
-  buildResources: resources
-
-# frontend/dist 由 `npm run build:web` 生成，作为外部资源打进安装包，
-# 主进程从 process.resourcesPath/frontend/index.html 加载。
-extraResources:
-  - from: ../frontend/dist
-    to: frontend
-
 files:
-  - main/**/*
-  - preload/**/*
-  - resources/**/*
+  - main.cjs
+  - desktop-auth.cjs
+  - preload.cjs
   - package.json
-
-asar: true
-compression: normal
-
+  - resources/icon.ico
+  - startup/**/*
+extraResources:
+  - from: resources/icon.ico
+    to: app-icon.ico
+  - from: renderer
+    to: frontend
+  - from: ../backend/dist/campus-service
+    to: service
 win:
-  target:
-    - target: nsis
-      arch:
-        - x64
+  target: nsis
+  executableName: CampusLostAndFound
   icon: resources/icon.ico
-  requestedExecutionLevel: asInvoker
-  artifactName: LostAndFound-Setup-${version}.${ext}
-
 nsis:
-  oneClick: false
+  oneClick: true
   perMachine: false
-  allowElevation: true
-  allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: 校园失物招领
-  uninstallDisplayName: 校园失物招领 ${version}
-  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  shortcutName: 拾物
+  installerIcon: resources/icon.ico
+  uninstallerIcon: resources/icon.ico
+  installerLanguages: [zh_CN, en_US]

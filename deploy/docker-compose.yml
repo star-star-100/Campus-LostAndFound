@@ -1,0 +1,55 @@
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_DATABASE: campus_lost_found
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [database]
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/api.Dockerfile
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      CAMPUS_DATABASE_URL: ${CAMPUS_DATABASE_URL:?set the application database URL}
+      CAMPUS_MEDIA_DIR: /data/media
+      CAMPUS_SECURE_COOKIE: '1'
+      CAMPUS_REQUIRE_REVIEW: ${CAMPUS_REQUIRE_REVIEW:-1}
+      FORWARDED_ALLOW_IPS: '*'
+    volumes:
+      - media-data:/data
+    networks: [database, edge]
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    depends_on: [api]
+    environment:
+      CAMPUS_HOSTNAME: ${CAMPUS_HOSTNAME:?set the HTTPS host}
+      NGINX_ENVSUBST_FILTER: '^CAMPUS_HOSTNAME$'
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ${CAMPUS_TLS_DIR:?set the certificate directory}:/etc/nginx/tls:ro
+    networks: [edge]
+
+networks:
+  database:
+    internal: true
+  edge: {}
+
+volumes:
+  mysql-data:
+  media-data:

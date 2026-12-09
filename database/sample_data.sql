@@ -1,32 +1,17 @@
--- =============================================================
--- 演示数据：基础字典（分类 / 地点 / 部门）
--- 幂等：可重复执行
--- 用法：mysql -u app_campus -p campus_lostfound < database/sample_data.sql
--- 说明：业务样例数据（物品、认领、通知）在阶段 03 的迁移与样例脚本中补充
--- =============================================================
+-- Run only on a disposable database initialized by manage.py --seed-demo.
+-- These two additional fixtures create one matched pair and two notices.
+START TRANSACTION;
+INSERT INTO items (kind, status, title, description, category_id, location_id, owner_id, occurred_at, created_at)
+SELECT 'lost', 'open', '蓝牙耳机数据库样例', '数据库实验样例寻物', c.id, l.id, u.id, UTC_TIMESTAMP(), UTC_TIMESTAMP()
+FROM categories c JOIN locations l ON l.name = '图书馆' JOIN users u ON u.username = 'student'
+WHERE c.name = '电子设备' AND NOT EXISTS (SELECT 1 FROM items i WHERE i.title = '蓝牙耳机数据库样例');
 
-INSERT INTO categories (code, name, icon, sort_order) VALUES
-  ('card',        '证件',     'Postcard',    10),
-  ('electronics', '电子产品', 'Cellphone',   20),
-  ('book',        '书籍资料', 'Notebook',    30),
-  ('clothing',    '衣物配饰', 'Handbag',     40),
-  ('key',         '钥匙',     'Key',         50),
-  ('bottle',      '水杯',     'Goblet',      60),
-  ('sports',      '运动器材', 'Basketball',  70),
-  ('other',       '其他',     'MoreFilled',  80)
-ON DUPLICATE KEY UPDATE name = VALUES(name), icon = VALUES(icon), sort_order = VALUES(sort_order);
+INSERT INTO items (kind, status, title, description, category_id, location_id, owner_id, occurred_at, created_at)
+SELECT 'found', 'open', '无线耳机数据库样例', '数据库实验样例招领', c.id, l.id, u.id, UTC_TIMESTAMP(), UTC_TIMESTAMP()
+FROM categories c JOIN locations l ON l.name = '图书馆' JOIN users u ON u.username = 'lin'
+WHERE c.name = '电子设备' AND NOT EXISTS (SELECT 1 FROM items i WHERE i.title = '无线耳机数据库样例');
+COMMIT;
 
-INSERT INTO locations (name, area) VALUES
-  ('图书馆',        '东区'),
-  ('教学楼 A',      '东区'),
-  ('第一食堂',      '中区'),
-  ('体育馆',        '西区'),
-  ('学生宿舍区',    '南区'),
-  ('实验楼',        '西区')
-ON DUPLICATE KEY UPDATE area = VALUES(area);
-
-INSERT INTO departments (name) VALUES
-  ('信息工程学院'),
-  ('后勤保障处'),
-  ('学生工作处')
-ON DUPLICATE KEY UPDATE name = VALUES(name);
+SELECT m.id, m.score, l.title AS lost_title, f.title AS found_title
+FROM matches m JOIN items l ON l.id = m.lost_id JOIN items f ON f.id = m.found_id
+WHERE l.title = '蓝牙耳机数据库样例' AND f.title = '无线耳机数据库样例';

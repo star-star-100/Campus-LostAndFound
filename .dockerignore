@@ -1,0 +1,13 @@
+.git
+**/.env
+**/.venv
+**/__pycache__
+**/node_modules
+**/dist
+**/dist-web
+**/release
+storage
+.npm
+**/*.pem
+**/*.key
+**/*.pfx

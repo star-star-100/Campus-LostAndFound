@@ -1,68 +1,36 @@
 # 总体架构
 
-Electron 主进程仅负责桌面能力，Vue 渲染层与 Web 使用共用业务组件；FastAPI 负责认证、权限、数据校验和业务逻辑；MySQL 存储结构化数据，文件单独存储。**两端不直接连接数据库**，所有数据访问都经过 REST API。
+Electron 创建桌面窗口并在 Windows 上启动随包分发的 FastAPI 服务。默认离线桌面使用本机 SQLite，随包入口负责升级并准备演示数据；独立服务以及显式配置的数据库由部署命令准备。服务选择本机随机回环端口，主进程为窗口请求添加每次启动时生成的访问密钥。渲染层使用同源 API 和 HttpOnly 会话 Cookie，子服务随应用退出。[数据库维护说明](../database/README.md)
 
-## 1. 运行拓扑
+启动界面来自 `desktop/startup/` 的本地 HTML、CSS 和 JavaScript，在独立的沙箱窗口显示。用户点击「登录」后，主进程通过会话查询判断是否进入大厅。新用户可以注册、选取头像，然后回到开屏。进入大厅时关闭开屏窗口。
 
+桌面端把 `desktop/renderer` 的发布版资源打包到 `resources/frontend`，以 Hash 路由运行。网页版从 `frontend/src` 构建到 `frontend/dist-web`，使用 History 路由，部署时由 Nginx 提供页面回退，本机试用由 FastAPI 提供。本机桌面版与网页演示版各有自己的 SQLite 数据目录。配置统一服务后，两端通过同一 API 使用学校的 MySQL 和媒体目录。
+
+API 负责输入校验、账号权限、资源归属及业务状态。SQLAlchemy 封装数据库连接，Alembic 管理版本。数据库用业务记录和路径关联物品照片与认领证明，图片文件写入持久化媒体目录。服务验证图片格式并重新编码，认领证明通过鉴权接口读取。
+
+## 认领状态
+
+```mermaid
+flowchart LR
+  P[待审核] -->|工作人员通过| A[待交接]
+  P --> R[已驳回]
+  P --> X[已取消]
+  A -->|工作人员登记交还| H[待确认收回]
+  H -->|申请人确认收到| C[已完成]
 ```
-┌───────────────────────────┐        ┌───────────────────────────┐
-│  Electron 客户端（Windows）│        │  浏览器（Web 端）          │
-│  main + preload + Vue dist │        │  Nginx 托管 Vue dist       │
-└────────────┬──────────────┘        └────────────┬──────────────┘
-             │  HTTPS / REST（Hash 路由）           │ History 路由 + Cookie
-             └──────────────────┬──────────────────┘
-                                ▼
-                     FastAPI（uvicorn, :8000）
-                  认证 · 权限 · 业务 · 文件受控读取
-                                │
-                  ┌─────────────┴──────────────┐
-                  ▼                            ▼
-            MySQL 8（InnoDB）            文件存储 storage/
-```
 
-## 2. 端口与地址约定
+工作人员通过申请后，物品从进行中变为待交接，该物品的其他待审核申请在同一个事务中结束。工作人员登记实际交还，申请进入待确认收回。申请人确认收到后，系统在同一个事务里标记申请已完成、物品已归还，并写入处理时间、操作人和通知。撤回进行中的物品也会关闭仍待审核的申请。
 
-| 服务 | 开发地址 | 说明 |
-| --- | --- | --- |
-| FastAPI | `http://127.0.0.1:8000` | OpenAPI 文档 `/docs` |
-| Vite 开发服务器 | `http://127.0.0.1:5173` | 桌面 dev 模式加载此地址；`/api` 反向代理到 8000 |
-| Electron | — | 生产加载安装包内 `resources/frontend/index.html`，Hash 路由 |
-| MySQL | `127.0.0.1:3306` | 库名 `campus_lostfound` |
+MySQL 使用物品行锁串行化同一物品的申请与审核操作。SQLite 使用 `BEGIN IMMEDIATE` 串行化写事务。已变化的状态返回 409，图片、认领历史及通知与相关业务更新一同提交。
 
-**API 基址策略**：开发期前端用相对路径 `/api`，由 Vite 代理转发（同源，无 CORS）；桌面打包后页面是 `file://`，`frontend/src/api/http.js` 自动切换为 `http://127.0.0.1:8000`，后端需把 `null` 源加入 CORS 白名单。
+## 界面设计
 
-## 3. 目录职责
+桌面大厅横幅使用黑白点阵地球，可自动旋转和拖动。地球控制逻辑位于 `desktop/renderer/assets/hall-globe.js`，其开源许可与资源放在同目录。开屏的云图、玻璃按钮和过渡样式位于 `desktop/startup`。
 
-| 目录 | 职责 |
-| --- | --- |
-| `frontend/` | Vue 3 共用应用：页面、组件、Pinia、Axios、平台适配层 |
-| `frontend/src/platform/` | 平台差异的唯一收口点（认证存储、导航、文件选择、通知） |
-| `desktop/` | Electron 主进程、preload 桥、electron-builder 配置 |
-| `backend/` | FastAPI：api 路由层 → services 业务层 → repositories 数据层 → models |
-| `backend/migrations/` | Alembic 版本化迁移，部署变更的唯一入口 |
-| `database/` | 与迁移对应的 SQL 参考、演示数据、备份目录（忽略提交） |
-| `storage/` | 运行时文件存储，按可见性分区（`evidence/` 为私有） |
+设计参考包括桌面导航分组、颜色分层与短时动效。[WPF UI](https://github.com/lepoco/wpfui) · [Radix Colors](https://github.com/radix-ui/colors) · [Magic UI](https://github.com/magicuidesign/magicui) · [React Bits](https://github.com/DavidHDev/react-bits)
 
-## 4. 分层约定
+## 演示照片
 
-- `api/`：只做参数接收、鉴权依赖、调用 service、返回 schema，不写 SQL。
-- `services/`：事务边界、状态机校验、跨表协作。
-- `repositories/`：SQLAlchemy 查询封装。
-- `schemas/`：Pydantic 请求/响应模型，与 OpenAPI 契约一一对应。
-- 状态迁移只在 `services/` 内实现，供 REST 接口与后台任务共同调用。
+演示照片位于 `frontend/public/photos/`，通过内置 ImageGen 生成拼图，再逐格导出用于物品卡片。
 
-## 5. 双端差异收口
-
-| 关注点 | 桌面 | Web | 收口位置 |
-| --- | --- | --- | --- |
-| 路由模式 | Hash | History | `router/index.js` 依据 `import.meta.env.VITE_TARGET` |
-| 会话存储 | 主进程系统安全存储 | HttpOnly Cookie | `platform/auth.js` |
-| 文件选择 | IPC 打开对话框 | `<input type=file>` | `platform/file.js` |
-| 外链 | 系统浏览器打开 | `window.open` | `platform/link.js` |
-| API 基址 | `file://` → 绝对地址 | 同源 `/api` | `api/http.js` |
-
-## 6. 依赖与许可
-
-参考仓库：<https://github.com/RookieDevp24/Campus-Lost-and-Found-Management-System>。只借鉴触发器、存储过程、数据库函数、高级 SQL 与权限管理**设计思路**，不复制其源码；若需复用片段，先核验许可证。
-
-依赖版本为安装时核验的当前受支持版本，以各 `package.json` / `requirements.txt` 与锁文件为准。
+> Generate one photo asset atlas for a Chinese campus lost-and-found app, in a landscape 3:2 format. It must be a mathematically equal 3 column × 2 row grid (exact straight boundaries at thirds and half), NO border or gutters, NO TEXT. Each cell is a separate natural editorial still-life photograph, centered item, directional soft window sunlight, upscale warm matte surfaces, empty space around the object. Top-left: a small white wireless earbud charging case open on a sage green desk, earphones visible in case. Top-middle: a slate black folding umbrella on muted dusty lilac tabletop. Top-right: a tan leather student ID holder with teal lanyard on dense pale sandstone, no readable marks. Bottom-left: a single silver metal key with a pale green keychain on beige textured tabletop. Bottom-middle: a pale turquoise reusable metal water bottle on warm neutral desk. Bottom-right: a charcoal gray canvas backpack on pale blue surface. Photorealistic, crisp, beautifully tactile materials, slight oblique overhead view, no people, no extra objects in tiles, no watermarks. Keep all six objects within the middle 65% of their tile.

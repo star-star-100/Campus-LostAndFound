@@ -1,0 +1,10 @@
+[Unit]
+Description=Save campus database and media
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/Campus-LostAndFound
+EnvironmentFile=/etc/campus/backup.env
+ExecStart=/bin/sh /opt/Campus-LostAndFound/deploy/scheduled-backup.sh
+UMask=0077

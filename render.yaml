@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: campus-lost-and-found
+    runtime: docker
+    plan: starter
+    dockerfilePath: ./deploy/hosted.Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeployTrigger: "off"
+    disk:
+      name: campus-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: CAMPUS_ADMIN_USERNAME
+        sync: false
+      - key: CAMPUS_ADMIN_PASSWORD
+        sync: false
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"

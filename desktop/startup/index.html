@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; font-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>拾物</title>
+  <link rel="stylesheet" href="startup.css">
+  <script defer src="startup.js"></script>
+</head>
+<body>
+  <div class="window-drag" aria-hidden="true"></div>
+  <main>
+    <section class="cover" id="cover" aria-label="拾物">
+      <div class="cover-action">
+        <button class="cover-button" type="button" id="open">登录</button>
+        <p class="cover-message" id="cover-message" role="status" hidden></p>
+      </div>
+    </section>
+    <section class="form-screen" id="login" aria-labelledby="login-title" hidden>
+      <button class="back" type="button" data-back="cover"><span aria-hidden="true">←</span> 返回</button>
+      <div class="content">
+        <h1 id="login-title">登录</h1>
+        <form novalidate>
+          <label for="login-account">账号</label>
+          <input id="login-account" name="username" placeholder="请输入账号" autocomplete="username" spellcheck="false" maxlength="32" required>
+          <label for="login-password">密码</label>
+          <div class="password">
+            <input id="login-password" name="password" type="password" placeholder="请输入密码" autocomplete="current-password" maxlength="128" required>
+            <button class="password-toggle" type="button" aria-controls="login-password" aria-label="显示密码">显示</button>
+          </div>
+          <p class="form-error" role="alert" hidden></p>
+          <button class="primary" type="submit">登录</button>
+        </form>
+        <button class="text-button" id="register-link" type="button">首次注册</button>
+      </div>
+    </section>
+    <section class="form-screen" id="register" aria-labelledby="register-title" hidden>
+      <button class="back" type="button" data-back="login"><span aria-hidden="true">←</span> 返回</button>
+      <div class="content">
+        <h1 id="register-title">注册账号</h1>
+        <form novalidate>
+          <div class="avatar-field">
+            <input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" tabindex="-1" hidden>
+            <button class="avatar-picker" type="button" id="pick-avatar">
+              <span class="avatar-circle" aria-hidden="true">
+                <span class="avatar-person"></span>
+                <img id="avatar-preview" alt="" hidden>
+                <span class="avatar-plus">+</span>
+              </span>
+              <span id="avatar-label">上传头像（选填）</span>
+            </button>
+          </div>
+          <label for="register-account">账号</label>
+          <input id="register-account" name="username" placeholder="3–32 位字母、数字或下划线" autocomplete="username" spellcheck="false" maxlength="32" required>
+          <label for="register-password">密码</label>
+          <div class="password">
+            <input id="register-password" name="password" type="password" placeholder="至少 8 个字符" autocomplete="new-password" maxlength="128" required>
+            <button class="password-toggle" type="button" aria-controls="register-password" aria-label="显示密码">显示</button>
+          </div>
+          <p class="form-error" role="alert" hidden></p>
+          <button class="primary" type="submit">注册</button>
+        </form>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

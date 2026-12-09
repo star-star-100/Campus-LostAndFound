@@ -1,0 +1,3 @@
+-- Generated from a migrated MySQL database. Install via backend/manage.py.
+
+CREATE ALGORITHM=UNDEFINED SQL SECURITY INVOKER VIEW `v_claim_activity` AS select `c`.`id` AS `claim_id`,`c`.`applicant_id` AS `applicant_id`,`c`.`item_id` AS `item_id`,`i`.`title` AS `title`,`l`.`name` AS `location`,`c`.`status` AS `status`,`c`.`created_at` AS `created_at`,`e`.`created_at` AS `last_event_at`,`u`.`name` AS `last_actor` from ((((`claims` `c` join `items` `i` on((`i`.`id` = `c`.`item_id`))) join `locations` `l` on((`l`.`id` = `i`.`location_id`))) left join `claim_events` `e` on((`e`.`id` = (select max(`h`.`id`) from `claim_events` `h` where (`h`.`claim_id` = `c`.`id`))))) left join `users` `u` on((`u`.`id` = `e`.`actor_id`)));
